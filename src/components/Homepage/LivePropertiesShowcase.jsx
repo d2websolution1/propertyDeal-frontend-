@@ -494,89 +494,76 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
     <section id="live-properties" data-section="properties-showcase" className="py-10 bg-[#f8fafc] border-t border-[#e2e8f0]">
       <div id="properties-showcase" className="max-w-[1360px] mx-auto px-4 sm:px-6">
         {/* Breadcrumbs & Header */}
-        <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs text-[#64748B] mb-1 font-semibold">
-              <Link to="/" className="hover:text-[#D62839]">Home</Link>
-              <span>/</span>
-              <span className="text-[#142D4E]">Properties</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-[#142D4E] tracking-tight">
-              {title}
-            </h1>
-            <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
-              Verified real estate listings with direct owner/builder connect & transparent pricing.
-            </p>
+        <div className="mb-8 text-center max-w-2xl mx-auto">
+          <div className="flex items-center justify-center gap-2 text-xs text-[#64748B] mb-1.5 font-semibold">
+            <Link to="/" className="hover:text-[#D62839]">Home</Link>
+            <span>/</span>
+            <span className="text-[#142D4E]">Properties</span>
           </div>
-
-          {/* Mobile Filter Toggle */}
-          <div className="flex items-center gap-2 lg:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileFilterOpen(!mobileFilterOpen)}
-              className="py-2.5 px-4 rounded-xl bg-[#142D4E] text-white text-xs font-bold flex items-center gap-2 shadow-sm"
-            >
-              <span>🔍 Advanced Search</span>
-              {activeFiltersCount > 0 && (
-                <span className="w-5 h-5 rounded-full bg-[#D62839] text-white text-[10px] font-black flex items-center justify-center">
-                  {activeFiltersCount}
-                </span>
-              )}
-            </button>
-          </div>
+          <h1 className="text-2xl sm:text-4xl font-black text-[#142D4E] tracking-tight">
+            {title}
+          </h1>
+          <p className="text-xs sm:text-sm text-[#64748B] mt-1 font-medium">
+            Verified real estate listings with direct owner/builder connect & transparent pricing.
+          </p>
         </div>
 
-        {/* ── MAIN 2-COLUMN LAYOUT (ADVANCED SEARCH SIDEBAR + PROPERTIES SHOWCASE) ── */}
-        <div className="flex flex-col lg:flex-row items-start gap-8">
-          {/* ══════════════════════════════════════════════════════════════
-              LEFT SIDEBAR: ADVANCED SEARCH (MATCHING IMAGE 1 & IMAGE 3)
-             ══════════════════════════════════════════════════════════════ */}
-          <aside
-            className={`w-full lg:w-80 flex-shrink-0 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4 ${
-              mobileFilterOpen ? 'block' : 'hidden lg:block'
-            }`}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <span className="text-base text-[#D62839]">🔍</span>
-                <h3 className="font-extrabold text-sm text-[#142D4E] uppercase tracking-wide">
+        {/* ── ADVANCED SEARCH: CENTERED & ENLARGED (USER REQUIREMENT) ── */}
+        <div className="w-full max-w-[1240px] mx-auto mb-10 bg-white rounded-3xl border border-slate-200/90 shadow-xl p-5 sm:p-8 transition-all">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-6 border-b border-slate-100 gap-3">
+            <div className="flex items-center gap-3">
+              <span className="w-10 h-10 rounded-2xl bg-red-50 text-[#D62839] flex items-center justify-center text-xl font-black border border-red-100 shadow-xs">
+                🔍
+              </span>
+              <div>
+                <h3 className="font-black text-lg sm:text-xl text-[#142D4E] uppercase tracking-wide">
                   Advanced Search
                 </h3>
+                <p className="text-xs text-[#64748B]">
+                  Filter properties across India by purpose, city, area, township, category & budget
+                </p>
               </div>
-              {activeFiltersCount > 0 && (
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="text-[11px] font-bold text-[#D62839] hover:underline cursor-pointer"
-                >
-                  Reset All
-                </button>
-              )}
             </div>
 
+            {activeFiltersCount > 0 && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="self-start sm:self-auto text-xs font-bold text-[#D62839] hover:bg-red-50 px-3.5 py-1.5 rounded-xl border border-red-200 transition-colors cursor-pointer flex items-center gap-1.5"
+              >
+                <span>Reset All Filters</span>
+                <span className="w-4 h-4 rounded-full bg-[#D62839] text-white text-[10px] flex items-center justify-center font-bold">
+                  {activeFiltersCount}
+                </span>
+              </button>
+            )}
+          </div>
+
+          {/* 6 Filter Dropdowns in a spacious 3-column grid on desktop, 2 on tablet, 1 on mobile */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
             {/* 1. Buy / Rent Dropdown (For Sale and For Rent only) */}
             <div>
-              <label className="block text-[11px] font-bold text-[#142D4E] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-black text-[#142D4E] uppercase tracking-wider mb-1.5">
                 Buy / Rent
               </label>
               <div className="relative">
                 <select
                   value={purpose}
                   onChange={(e) => setPurpose(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-[#142D4E] font-medium outline-none focus:border-[#D62839] focus:bg-white appearance-none cursor-pointer"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-[#142D4E] font-bold outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100 appearance-none cursor-pointer transition-all"
                 >
                   <option value="sale">For Sale (Buy)</option>
                   <option value="rent">For Rent / Lease</option>
                 </select>
-                <span className="absolute right-3 top-3 text-[10px] text-slate-400 pointer-events-none">
+                <span className="absolute right-3.5 top-3.5 text-xs text-slate-400 pointer-events-none">
                   ▼
                 </span>
               </div>
             </div>
 
-            {/* 2. City - Dropdown (User Requirement) */}
+            {/* 2. City - Dropdown */}
             <div>
-              <label className="block text-[11px] font-bold text-[#142D4E] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-black text-[#142D4E] uppercase tracking-wider mb-1.5">
                 Filter by City
               </label>
               <div className="relative">
@@ -585,12 +572,12 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                   onChange={(e) => {
                     const newCity = e.target.value;
                     setCity(newCity);
-                    setArea(''); // reset area when city changes
+                    setArea('');
                     setSubAreas([]);
                     setAreaDropdownOpen(false);
                     setSubAreaDropdownOpen(false);
                   }}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-[#142D4E] font-medium outline-none focus:border-[#D62839] focus:bg-white appearance-none cursor-pointer"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-[#142D4E] font-bold outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100 appearance-none cursor-pointer transition-all"
                 >
                   <option value="all">All Cities (All India)</option>
                   {DEFAULT_CITIES.map((c) => (
@@ -599,75 +586,71 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                     </option>
                   ))}
                 </select>
-                <span className="absolute right-3 top-3 text-[10px] text-slate-400 pointer-events-none">
+                <span className="absolute right-3.5 top-3.5 text-xs text-slate-400 pointer-events-none">
                   ▼
                 </span>
               </div>
             </div>
 
-            {/* 3. Area / Locality - Dropdown with Search Box (Matching Image 1) */}
+            {/* 3. Area / Locality */}
             <div className="relative" ref={areaDropdownRef}>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-bold text-[#142D4E] uppercase tracking-wider">
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-black text-[#142D4E] uppercase tracking-wider">
                   Filter by Area
                 </label>
                 {area && (
                   <button
                     type="button"
                     onClick={() => setArea('')}
-                    className="text-[10px] font-bold text-rose-600 hover:underline"
+                    className="text-[11px] font-bold text-rose-600 hover:underline"
                   >
                     Clear Area
                   </button>
                 )}
               </div>
 
-              {/* Toggle Box */}
               <button
                 type="button"
                 disabled={!isCitySelected}
                 onClick={() => {
                   if (isCitySelected) setAreaDropdownOpen(!areaDropdownOpen);
                 }}
-                className={`w-full px-3 py-2.5 rounded-xl border text-xs text-left font-medium flex items-center justify-between transition-all ${
+                className={`w-full px-4 py-3 rounded-xl border text-xs sm:text-sm text-left font-bold flex items-center justify-between transition-all ${
                   !isCitySelected
                     ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
-                    : 'border-slate-200 bg-slate-50/70 text-[#142D4E] cursor-pointer focus:outline-none focus:border-[#D62839] focus:bg-white'
+                    : 'border-slate-200 bg-slate-50/70 text-[#142D4E] cursor-pointer focus:outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100'
                 }`}
               >
                 <span className="truncate">
                   {!isCitySelected ? 'Select a city first' : area || `Select Area in ${city}`}
                 </span>
-                <span className="text-[10px] text-slate-400">
+                <span className="text-xs text-slate-400">
                   {areaDropdownOpen ? '▲' : '▼'}
                 </span>
               </button>
 
-              {/* Expandable Area Dropdown Menu (Style matching Image 1) */}
               {areaDropdownOpen && (
-                <div className="absolute top-full left-0 right-0 z-30 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl p-2 space-y-2 max-h-64 flex flex-col animate-hw-fade">
-                  {/* Search inside area dropdown */}
+                <div className="absolute top-full left-0 right-0 z-50 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 space-y-2 max-h-64 flex flex-col animate-hw-fade">
                   <div className="relative">
                     <input
                       type="text"
                       placeholder="Type to filter area..."
                       value={areaSearchTerm}
                       onChange={(e) => setAreaSearchTerm(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-[#D62839] focus:bg-white"
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-[#D62839] focus:bg-white"
                       autoFocus
                     />
                     {areaSearchTerm && (
                       <button
                         type="button"
                         onClick={() => setAreaSearchTerm('')}
-                        className="absolute right-2 top-1.5 text-xs text-slate-400"
+                        className="absolute right-2.5 top-2 text-xs text-slate-400"
                       >
                         ✕
                       </button>
                     )}
                   </div>
 
-                  {/* Scrollable list of areas */}
                   <div className="overflow-y-auto max-h-48 space-y-0.5 divide-y divide-slate-50 pr-1">
                     <button
                       type="button"
@@ -675,7 +658,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                         setArea('');
                         setAreaDropdownOpen(false);
                       }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center justify-between ${
+                      className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-between ${
                         !area ? 'bg-[#fff1f2] text-[#D62839]' : 'text-slate-700 hover:bg-slate-100'
                       }`}
                     >
@@ -691,7 +674,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                           setArea(a);
                           setAreaDropdownOpen(false);
                         }}
-                        className={`w-full text-left px-2.5 py-1.5 rounded-md text-xs transition-colors flex items-center justify-between ${
+                        className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors flex items-center justify-between ${
                           area === a
                             ? 'bg-[#fff1f2] text-[#D62839] font-bold'
                             : 'text-slate-700 hover:bg-slate-100'
@@ -702,41 +685,40 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                       </button>
                     ))}
                     {filteredAreasList.length === 0 && (
-                      <p className="text-center text-xs text-slate-400 py-2">No matching areas</p>
+                      <p className="text-center text-xs text-slate-400 py-3">No matching areas</p>
                     )}
                   </div>
                 </div>
               )}
             </div>
 
-            {/* 4. Sub Area / Township - Multiselect (User Requirement) */}
+            {/* 4. Sub Area / Township (Multiselect) */}
             <div className="relative" ref={subAreaDropdownRef}>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-bold text-[#142D4E] uppercase tracking-wider">
-                  Sub Area / Township <span className="text-[10px] text-[#D62839] font-bold">(Multiselect)</span>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-black text-[#142D4E] uppercase tracking-wider">
+                  Sub Area / Township <span className="text-[11px] text-[#D62839] font-bold">(Multiselect)</span>
                 </label>
                 {subAreas.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setSubAreas([])}
-                    className="text-[10px] font-bold text-rose-600 hover:underline"
+                    className="text-[11px] font-bold text-rose-600 hover:underline"
                   >
                     Clear ({subAreas.length})
                   </button>
                 )}
               </div>
 
-              {/* Multiselect Toggle */}
               <button
                 type="button"
                 disabled={!isCitySelected}
                 onClick={() => {
                   if (isCitySelected) setSubAreaDropdownOpen(!subAreaDropdownOpen);
                 }}
-                className={`w-full px-3 py-2.5 rounded-xl border text-xs text-left font-medium flex items-center justify-between transition-all ${
+                className={`w-full px-4 py-3 rounded-xl border text-xs sm:text-sm text-left font-bold flex items-center justify-between transition-all ${
                   !isCitySelected
                     ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
-                    : 'border-slate-200 bg-slate-50/70 text-[#142D4E] cursor-pointer focus:outline-none focus:border-[#D62839] focus:bg-white'
+                    : 'border-slate-200 bg-slate-50/70 text-[#142D4E] cursor-pointer focus:outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100'
                 }`}
               >
                 <span className="truncate">
@@ -746,18 +728,17 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                     ? `Select Sub Areas in ${city}...`
                     : `${subAreas.length} Sub Area${subAreas.length > 1 ? 's' : ''} Selected`}
                 </span>
-                <span className="text-[10px] text-slate-400">
+                <span className="text-xs text-slate-400">
                   {subAreaDropdownOpen ? '▲' : '▼'}
                 </span>
               </button>
 
-              {/* Selected Pills Display */}
               {subAreas.length > 0 && (
-                <div className="flex flex-wrap gap-1 pt-1.5">
+                <div className="flex flex-wrap gap-1.5 pt-2">
                   {subAreas.map((sa) => (
                     <span
                       key={sa}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#fff1f2] text-[#D62839] text-[10.5px] font-bold border border-rose-200"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#fff1f2] text-[#D62839] text-xs font-bold border border-rose-200"
                     >
                       <span>{sa}</span>
                       <button
@@ -772,23 +753,22 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                 </div>
               )}
 
-              {/* Multiselect Dropdown Checklist */}
               {subAreaDropdownOpen && (
-                <div className="absolute top-full left-0 right-0 z-30 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl p-2 space-y-2 max-h-64 flex flex-col animate-hw-fade">
+                <div className="absolute top-full left-0 right-0 z-50 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 space-y-2 max-h-64 flex flex-col animate-hw-fade">
                   <div className="relative">
                     <input
                       type="text"
                       placeholder="Search sub area / township..."
                       value={subAreaSearchTerm}
                       onChange={(e) => setSubAreaSearchTerm(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-[#D62839] focus:bg-white"
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-[#D62839] focus:bg-white"
                       autoFocus
                     />
                     {subAreaSearchTerm && (
                       <button
                         type="button"
                         onClick={() => setSubAreaSearchTerm('')}
-                        className="absolute right-2 top-1.5 text-xs text-slate-400"
+                        className="absolute right-2.5 top-2 text-xs text-slate-400"
                       >
                         ✕
                       </button>
@@ -801,7 +781,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                       return (
                         <label
                           key={sa}
-                          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs cursor-pointer select-none transition-colors ${
+                          className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs cursor-pointer select-none transition-colors ${
                             checked ? 'bg-[#fff1f2] text-[#D62839] font-bold' : 'text-slate-700 hover:bg-slate-100'
                           }`}
                         >
@@ -809,30 +789,30 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                             type="checkbox"
                             checked={checked}
                             onChange={() => handleToggleSubArea(sa)}
-                            className="w-3.5 h-3.5 rounded text-[#D62839] accent-[#D62839]"
+                            className="w-4 h-4 rounded text-[#D62839] accent-[#D62839]"
                           />
                           <span className="flex-1 truncate">{sa}</span>
                         </label>
                       );
                     })}
                     {filteredSubAreasList.length === 0 && (
-                      <p className="text-center text-xs text-slate-400 py-2">No matching townships</p>
+                      <p className="text-center text-xs text-slate-400 py-3">No matching townships</p>
                     )}
                   </div>
                 </div>
               )}
             </div>
 
-            {/* 5. Property Type Dropdown */}
+            {/* 5. Property Category / Type */}
             <div>
-              <label className="block text-[11px] font-bold text-[#142D4E] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-black text-[#142D4E] uppercase tracking-wider mb-1.5">
                 Property Category / Type
               </label>
               <div className="relative">
                 <select
                   value={propertyType}
                   onChange={(e) => setPropertyType(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-[#142D4E] font-medium outline-none focus:border-[#D62839] focus:bg-white appearance-none cursor-pointer"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-[#142D4E] font-bold outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100 appearance-none cursor-pointer transition-all"
                 >
                   <option value="all">All Property Types</option>
                   <option value="Flat">Flat / Apartment</option>
@@ -842,22 +822,22 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                   <option value="Commercial space">Retail Shop / Space</option>
                   <option value="Pg/hostel">PG / Hostel</option>
                 </select>
-                <span className="absolute right-3 top-3 text-[10px] text-slate-400 pointer-events-none">
+                <span className="absolute right-3.5 top-3.5 text-xs text-slate-400 pointer-events-none">
                   ▼
                 </span>
               </div>
             </div>
 
-            {/* 6. Budget / Price Range Dropdown */}
+            {/* 6. Budget / Price Range */}
             <div>
-              <label className="block text-[11px] font-bold text-[#142D4E] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-black text-[#142D4E] uppercase tracking-wider mb-1.5">
                 Budget / Price Range
               </label>
               <div className="relative">
                 <select
                   value={priceRange}
                   onChange={(e) => setPriceRange(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-[#142D4E] font-medium outline-none focus:border-[#D62839] focus:bg-white appearance-none cursor-pointer"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-[#142D4E] font-bold outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100 appearance-none cursor-pointer transition-all"
                 >
                   <option value="all">Any Budget / All Prices</option>
                   <option value="0-2500000">Under ₹25 Lakh</option>
@@ -866,36 +846,35 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                   <option value="10000000-30000000">₹1 Crore - ₹3 Crore</option>
                   <option value="30000000-100000000">₹3 Crore & Above</option>
                 </select>
-                <span className="absolute right-3 top-3 text-[10px] text-slate-400 pointer-events-none">
+                <span className="absolute right-3.5 top-3.5 text-xs text-slate-400 pointer-events-none">
                   ▼
                 </span>
               </div>
             </div>
+          </div>
 
-            {/* CTA Buttons */}
-            <div className="pt-2 space-y-2">
-              <button
-                type="button"
-                onClick={fetchProperties}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#D62839] hover:bg-[#b81d2c] text-white text-xs font-bold shadow-md transition-colors cursor-pointer flex items-center justify-center gap-2"
-              >
-                <span>🔍 Search Properties</span>
-              </button>
+          {/* Centered CTA Buttons */}
+          <div className="mt-7 pt-5 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+            <button
+              type="button"
+              onClick={fetchProperties}
+              className="w-full sm:w-auto py-3.5 px-10 rounded-2xl bg-[#D62839] hover:bg-[#b81d2c] text-white text-sm font-black shadow-lg hover:shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-98"
+            >
+              <span>🔍 Search Properties</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="w-full py-2 px-4 rounded-xl border border-slate-200 text-slate-600 hover:text-[#D62839] hover:bg-slate-50 text-xs font-bold transition-colors cursor-pointer"
-              >
-                Clear All Filters
-              </button>
-            </div>
-          </aside>
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="w-full sm:w-auto py-3.5 px-7 rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 hover:text-[#D62839] hover:bg-white text-sm font-bold transition-all cursor-pointer"
+            >
+              Clear All Filters
+            </button>
+          </div>
+        </div>
 
-          {/* ══════════════════════════════════════════════════════════════
-              RIGHT COLUMN: PROPERTIES LIST & RESULTS HEADER (MATCHING IMAGE 3)
-             ══════════════════════════════════════════════════════════════ */}
-          <main className="flex-1 w-full space-y-5">
+        {/* ── FULL-WIDTH PROPERTIES SHOWCASE ── */}
+        <main className="w-full space-y-6">
             {/* Top Results Bar */}
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2 flex-wrap">
@@ -1126,7 +1105,6 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
               </div>
             )}
           </main>
-        </div>
 
         {/* ── ENQUIRY MODAL ── */}
         {selectedProperty && (

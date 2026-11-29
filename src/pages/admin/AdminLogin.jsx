@@ -20,12 +20,6 @@ const AdminLogin = () => {
     }
   }, [user, navigate]);
 
-  const handleQuickFill = (adminEmail = 'admin@property-adda.com', adminPass = 'admin123') => {
-    setEmail(adminEmail);
-    setPassword(adminPass);
-    setError('');
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -124,15 +118,6 @@ const AdminLogin = () => {
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex items-center justify-end">
-            <button
-              type="button"
-              onClick={() => handleQuickFill('admin@property-adda.com', 'admin123')}
-              className="text-[#D62839] hover:underline font-bold text-[11px] cursor-pointer bg-[#fff1f2] px-2 py-0.5 rounded-md border border-[#fecdd3]"
-            >
-              🔑 Auto-fill Admin Credentials
-            </button>
-          </div>
           <div>
             <label className="block text-xs font-bold text-[#142D4E] mb-1.5">
               Admin Email
