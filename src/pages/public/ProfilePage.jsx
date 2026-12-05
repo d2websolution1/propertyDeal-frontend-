@@ -29,7 +29,7 @@ export default function ProfilePage() {
   const [mobile, setMobile] = useState('');
   const [age, setAge] = useState('');
   const [gender, setGender] = useState('');
-  const [userType, setUserType] = useState('Owner'); // 'Owner' | 'Dealer / Agent' | 'Builder'
+  const [userType, setUserType] = useState('Owner'); // 'Owner' | 'Dealer / Agent'
 
   // Agent / Builder specific fields
   const [companyLogo, setCompanyLogo] = useState('');
@@ -59,7 +59,7 @@ export default function ProfilePage() {
       setMobile(user.phone || '');
       setAge(user.age ? String(user.age) : '');
       setGender(user.gender || '');
-      setUserType(user.userType || 'Owner');
+      setUserType(user.userType === 'Dealer / Agent' ? 'Dealer / Agent' : 'Owner');
 
       setCompanyLogo(user.companyLogo || '');
       setCompanyName(user.companyName || '');
@@ -226,7 +226,7 @@ export default function ProfilePage() {
       return;
     }
 
-    if ((userType === 'Dealer / Agent' || userType === 'Builder') && !city.trim()) {
+    if (userType === 'Dealer / Agent' && !city.trim()) {
       setError('Please specify the city you work in.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -409,13 +409,13 @@ export default function ProfilePage() {
               </p>
             </div>
 
-            {/* 5. "I am a *" selection (Owner / Dealer / Agent / Builder) */}
+            {/* 5. "I am a *" selection (Owner / Dealer / Agent) */}
             <div>
               <label className="block text-xs font-semibold text-[#0f172a] mb-2">
                 I am a <span className="text-[#dc2626]">*</span>
               </label>
               <div className="flex flex-wrap gap-2.5">
-                {['Owner', 'Dealer / Agent', 'Builder'].map((role) => {
+                {['Owner', 'Dealer / Agent'].map((role) => {
                   const isSelected = userType === role;
                   return (
                     <button
@@ -435,12 +435,12 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* 6. CONDITIONAL SECTION: Agent / Builder details (Screenshots 2 & 3) */}
-            {(userType === 'Dealer / Agent' || userType === 'Builder') && (
+            {/* 6. CONDITIONAL SECTION: Agent details */}
+            {userType === 'Dealer / Agent' && (
               <div className="rounded-2xl border border-dashed border-[#005744]/40 bg-[#f7fbf9] p-5 sm:p-6 space-y-5">
                 <div>
                   <h4 className="text-sm font-bold text-[#005744]">
-                    {userType === 'Dealer / Agent' ? 'Your agent page' : 'Your builder page'}
+                    Your agent page
                   </h4>
                   <p className="text-[11px] text-[#64748b] mt-0.5">
                     Shown on Find an agent so buyers can contact you.

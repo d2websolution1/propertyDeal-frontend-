@@ -52,13 +52,9 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
     };
   }, [isOpen, initialMode, onClose]);
 
-  // Adjust default plan when userType changes
+  // All new signups (both Owner and Dealer / Agent) start with the default Free Starter plan (2 listings, 30 days from 1st listing)
   useEffect(() => {
-    if (userType === 'Dealer / Agent') {
-      setSelectedPlan({ name: 'Pro Agent Plan (90 Days)', days: 90, price: '₹999' });
-    } else {
-      setSelectedPlan({ name: 'Free Starter (30 Days)', days: 30, price: '₹0' });
-    }
+    setSelectedPlan({ name: 'Free Starter (30 Days)', days: 30, price: '₹0' });
   }, [userType]);
 
   // OTP Countdown timer

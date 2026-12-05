@@ -28,31 +28,18 @@ export const PropertyDealLogo = ({
 
 export const PropertyAddaLogo = PropertyDealLogo;
 
-const CITIES = [
-  "Mumbai",
-  "Delhi NCR",
-  "Noida",
-  "Greater Noida",
-  "Gurgaon",
-  "Bengaluru",
-  "Pune",
-  "Hyderabad",
-  "Chennai",
-  "Kolkata",
-  "Ahmedabad",
-  "Thane",
-];
-
 const Header = () => {
   const { user, isAuthenticated, logout } = useAuth();
-  const [dynamicCities, setDynamicCities] = useState(CITIES);
+  const [dynamicCities, setDynamicCities] = useState([]);
 
   useEffect(() => {
     axios
       .get(`${API_BASE_URL}/locations`)
       .then((res) => {
-        if (res.data?.cities?.length > 0) {
+        if (Array.isArray(res.data?.cities) && res.data.cities.length > 0) {
           setDynamicCities(res.data.cities);
+        } else if (Array.isArray(res.data?.locations)) {
+          setDynamicCities(res.data.locations.map((l) => l.city).filter(Boolean));
         }
       })
       .catch(() => {});

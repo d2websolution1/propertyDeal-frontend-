@@ -6,17 +6,6 @@ import { useAuth } from '../../hooks/useAuth';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://propertydeal-backend-w3yk.onrender.com/api';
 
-const DEFAULT_CITIES = [
-  'Jaipur',
-  'Delhi NCR',
-  'Noida',
-  'Gurgaon',
-  'Mumbai',
-  'Bengaluru',
-  'Pune',
-  'Hyderabad',
-];
-
 const DEFAULT_JAIPUR_AREAS = [
   'Agra Road',
   'Ajmer Road',
@@ -165,18 +154,23 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
   const areaDropdownRef = useRef(null);
   const subAreaDropdownRef = useRef(null);
 
-  // Dynamic Locations from Backend
+  // Dynamic Locations from Backend (Show ONLY cities configured in Admin Panel)
   const [locationsData, setLocationsData] = useState([]);
   useEffect(() => {
     axios
       .get(`${API_BASE_URL}/locations`)
       .then((res) => {
-        if (res.data?.locations?.length > 0) {
+        if (Array.isArray(res.data?.locations)) {
           setLocationsData(res.data.locations);
         }
       })
       .catch(() => {});
   }, []);
+
+  const availableCities = useMemo(() => {
+    const adminCities = locationsData.map((l) => l.city).filter(Boolean);
+    return Array.from(new Set(adminCities));
+  }, [locationsData]);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -580,7 +574,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-[#142D4E] font-bold outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100 appearance-none cursor-pointer transition-all"
                 >
                   <option value="all">All Cities (All India)</option>
-                  {DEFAULT_CITIES.map((c) => (
+                  {availableCities.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>

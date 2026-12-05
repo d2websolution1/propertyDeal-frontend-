@@ -1783,12 +1783,6 @@ export default function PostPropertyPage() {
                       {l.city}
                     </option>
                   ))}
-                  {/* Fallbacks */}
-                  {!locationsData.some((l) => l.city === 'Jaipur') && <option value="Jaipur">Jaipur</option>}
-                  {!locationsData.some((l) => l.city === 'Noida') && <option value="Noida">Noida</option>}
-                  {!locationsData.some((l) => l.city === 'Gurgaon') && <option value="Gurgaon">Gurgaon</option>}
-                  {!locationsData.some((l) => l.city === 'Delhi NCR') && <option value="Delhi NCR">Delhi NCR</option>}
-                  {!locationsData.some((l) => l.city === 'Mumbai') && <option value="Mumbai">Mumbai</option>}
                 </select>
               </div>
 

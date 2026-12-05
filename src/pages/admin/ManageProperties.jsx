@@ -23,7 +23,6 @@ const USER_ROLES = [
   { key: "", label: "All Posters" },
   { key: "Owner", label: "Owners" },
   { key: "Dealer / Agent", label: "Dealers / Agents" },
-  { key: "Builder", label: "Builders" },
 ];
 
 const STATUS_STYLES = {
@@ -254,7 +253,7 @@ const ManageProperties = () => {
             Manage Property Listings & Approvals
           </h1>
           <p className="text-gray-500 text-xs sm:text-sm mt-0.5">
-            Systematic verification queue for Owners, Dealers/Agents & Builders. Approve to publish live on the website.
+            Systematic verification queue for Owners & Dealers/Agents. Approve to publish live on the website.
           </p>
         </div>
 
@@ -592,43 +591,25 @@ const ManageProperties = () => {
                         </p>
                       )}
 
-                      {/* Selected Listing Plan Box (User Requirement: Admin can see selected plan and confirm payment) */}
+                      {/* Selected Listing Plan Box (Top 3 Standardized Plans Only) */}
                       {(() => {
                         const rawPlan = (owner.activePlan || property.selectedPlan?.name || "").trim();
                         const lower = rawPlan.toLowerCase();
-                        const isFree = !rawPlan || lower.includes("free") || lower.includes("starter") || lower.includes("फ्री");
+                        const isPro = lower.includes("999") || lower.includes("pro plan") || lower.includes("270") || lower.includes("9 month");
+                        const isGold = !isPro && (lower.includes("499") || lower.includes("gold") || lower.includes("3 month") || lower === "gold plan (90 days)");
 
-                        let planTitle = rawPlan || "Free Starter (30 Days)";
-                        let planPrice = property.selectedPlan?.price || "₹0";
-                        let validityDays = property.selectedPlan?.days || 30;
+                        let planTitle = "Free Starter (30 Days)";
+                        let planPrice = "₹0";
+                        let validityDays = 30;
 
-                        if (isFree) {
-                          planTitle = property.selectedPlan?.name || owner.activePlan || "Free Starter (30 Days)";
-                          planPrice = "₹0";
-                          validityDays = 30;
-                        } else if (lower.includes("standard agent") || lower.includes("agent plan (45") || lower.includes("45 day") || lower.includes("999")) {
-                          planTitle = "Standard Agent Plan (45 Days)";
+                        if (isPro) {
+                          planTitle = "Pro Plan (270 Days)";
                           planPrice = "₹999";
-                          validityDays = 45;
-                        } else if (lower.includes("gold") || lower.includes("owner plan (60") || lower.includes("60 day") || lower.includes("499")) {
-                          planTitle = "Gold Owner Plan (60 Days)";
+                          validityDays = 270;
+                        } else if (isGold) {
+                          planTitle = "Gold Plan (90 Days)";
                           planPrice = "₹499";
-                          validityDays = 60;
-                        } else if (lower.includes("annual agent") || lower.includes("4999")) {
-                          planTitle = "Annual Agent Plan (365 Days)";
-                          planPrice = "₹4999";
-                          validityDays = 365;
-                        } else if (lower.includes("annual") || lower.includes("1499")) {
-                          planTitle = "Annual Owner Plan (365 Days)";
-                          planPrice = "₹1499";
-                          validityDays = 365;
-                        } else if (lower.includes("pro agent") || lower.includes("90 day") || lower.includes("1999")) {
-                          planTitle = "Pro Agent Plan (90 Days)";
-                          planPrice = "₹1999";
                           validityDays = 90;
-                        } else {
-                          planPrice = property.selectedPlan?.price || "₹499";
-                          validityDays = property.selectedPlan?.days || 30;
                         }
 
                         return (

@@ -73,60 +73,43 @@ export const OWNER_PLANS = STANDARDIZED_PLANS;
 export const AGENT_PLANS = STANDARDIZED_PLANS;
 
 /**
- * Checks whether a given plan preset matches the user's activePlan.
+ * Returns the single matching plan object from STANDARDIZED_PLANS for a given activePlan name.
+ * Defaults to Free Starter (30 Days) when empty/unset.
  */
-export function isUserPlanActive(userActivePlan, plan) {
-  if (!plan) return false;
+export function getActivePlanPreset(userActivePlan) {
   const userPlan = String(userActivePlan || "").trim();
-  if (!userPlan) {
-    return plan.priceNum === 0;
-  }
+  if (!userPlan) return STANDARDIZED_PLANS[0];
+
   const lUser = userPlan.toLowerCase();
-  const lPlan = plan.name.toLowerCase();
 
-  if (lUser === lPlan) return true;
+  // Exact name match first
+  const exact = STANDARDIZED_PLANS.find((p) => p.name.toLowerCase() === lUser);
+  if (exact) return exact;
 
-  // 999 Pro plan (9 months / 270 days / Standard Agent legacy)
-  if (
-    (lUser.includes("999") ||
-      lUser.includes("pro") ||
-      lUser.includes("270") ||
-      lUser.includes("9 month") ||
-      lUser.includes("standard agent")) &&
-    plan.priceNum === 999
-  ) {
-    return true;
+  // Canonical Free Starter match (never match substrings like "0" inside "90")
+  if (lUser.includes("free") || lUser.includes("starter") || lUser.includes("फ्री")) {
+    return STANDARDIZED_PLANS[0];
   }
 
-  // 499 Gold plan (3 months / 90 days / Gold Owner legacy)
-  if (
-    (lUser.includes("499") ||
-      lUser.includes("gold") ||
-      lUser.includes("90") ||
-      lUser.includes("3 month") ||
-      lUser.includes("owner plan (60")) &&
-    plan.priceNum === 499
-  ) {
-    return true;
+  // Canonical Pro Plan (₹999 / 270 Days) match
+  if (lUser.includes("pro plan") || lUser.includes("270") || lUser.includes("999") || lUser.includes("9 month")) {
+    return STANDARDIZED_PLANS[2];
   }
 
-  // Free starter plan
-  if (
-    (lUser.includes("free") ||
-      lUser.includes("starter") ||
-      lUser.includes("फ्री") ||
-      lUser.includes("0")) &&
-    plan.priceNum === 0
-  ) {
-    return true;
+  // Canonical Gold Plan (₹499 / 90 Days) match
+  if (lUser.includes("gold") || lUser.includes("499") || lUser.includes("3 month")) {
+    return STANDARDIZED_PLANS[1];
   }
 
-  return false;
+  return STANDARDIZED_PLANS[0];
 }
 
 /**
- * Returns the matching plan object from STANDARDIZED_PLANS for a given activePlan name.
+ * Checks whether a given plan preset matches the user's single active plan.
+ * Guarantees at most ONE plan card is marked as Active Now.
  */
-export function getActivePlanPreset(userActivePlan) {
-  return STANDARDIZED_PLANS.find((p) => isUserPlanActive(userActivePlan, p)) || STANDARDIZED_PLANS[0];
+export function isUserPlanActive(userActivePlan, plan) {
+  if (!plan) return false;
+  const activePreset = getActivePlanPreset(userActivePlan);
+  return activePreset ? activePreset.id === plan.id : false;
 }

@@ -393,19 +393,18 @@ const PropertiesSection = ({ category = 'buy', city = 'Mumbai' }) => {
   );
   const [searchCity, setSearchCity] = useState('');
   const [budget, setBudget] = useState('');
-  const [availableCities, setAvailableCities] = useState([
-    'Mumbai', 'Delhi NCR', 'Noida', 'Greater Noida', 'Gurgaon', 'Jaipur', 'Bengaluru', 'Pune', 'Hyderabad', 'Kolkata'
-  ]);
+  const [availableCities, setAvailableCities] = useState([]);
 
-  // Load dynamic cities from locations API
+  // Load ONLY dynamic cities configured in Admin Panel (/locations)
   useEffect(() => {
     axios
       .get(`${API_BASE_URL}/locations`)
       .then((res) => {
-        if (res.data?.locations?.length > 0) {
+        if (Array.isArray(res.data?.locations)) {
           const fetchedCities = res.data.locations.map((l) => l.city).filter(Boolean);
-          const combined = Array.from(new Set([...fetchedCities, ...availableCities]));
-          setAvailableCities(combined);
+          setAvailableCities(Array.from(new Set(fetchedCities)));
+        } else if (Array.isArray(res.data?.cities)) {
+          setAvailableCities(Array.from(new Set(res.data.cities.filter(Boolean))));
         }
       })
       .catch(() => {});

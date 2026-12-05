@@ -522,7 +522,6 @@ const ManagePayments = () => {
                   >
                     <option value="Owner">Owner</option>
                     <option value="Dealer / Agent">Dealer / Agent</option>
-                    <option value="Builder">Builder</option>
                     <option value="Client">Client</option>
                     <option value="Buyer">Buyer</option>
                   </select>
@@ -535,7 +534,7 @@ const ManagePayments = () => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Dealer Pro Boost"
+                    placeholder="e.g. Gold Plan (90 Days)"
                     value={newPayment.plan}
                     onChange={(e) => setNewPayment({ ...newPayment, plan: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs outline-none focus:border-[#2563eb]"
@@ -663,7 +662,6 @@ const ManagePayments = () => {
                   >
                     <option value="Owner">Owner</option>
                     <option value="Dealer / Agent">Dealer / Agent</option>
-                    <option value="Builder">Builder</option>
                     <option value="Client">Client</option>
                     <option value="Buyer">Buyer</option>
                   </select>

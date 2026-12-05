@@ -193,7 +193,7 @@ const ManageSubscriptions = () => {
             </span>
           </h1>
           <p className="text-gray-500 text-xs sm:text-sm mt-0.5">
-            Real monetized tiers for Owners, Verified Dealers, and Builders
+            Real monetized tiers for Owners and Verified Dealers
           </p>
         </div>
 
@@ -335,7 +335,6 @@ const ManageSubscriptions = () => {
                     <option value="All">All Roles</option>
                     <option value="Owner">Owner</option>
                     <option value="Dealer / Agent">Dealer / Agent</option>
-                    <option value="Builder">Builder</option>
                   </select>
                 </div>
                 <div>

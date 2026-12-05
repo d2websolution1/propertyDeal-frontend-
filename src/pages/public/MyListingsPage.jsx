@@ -273,8 +273,6 @@ export default function MyListingsPage() {
     switch (roleType) {
       case 'Dealer / Agent':
         return 'bg-blue-50 text-blue-700 border-blue-200';
-      case 'Builder':
-        return 'bg-purple-50 text-purple-700 border-purple-200';
       default:
         return 'bg-emerald-50 text-emerald-800 border-emerald-200';
     }
@@ -322,10 +320,15 @@ export default function MyListingsPage() {
               </p>
               <div className="flex items-center gap-3 mt-1.5 flex-wrap justify-center sm:justify-start text-xs font-semibold">
                 <span className="text-[#059669] bg-[#ecfdf5] px-2 py-0.5 rounded-md">
-                  Plan: {user?.activePlan || 'Free Starter'}
+                  Plan: {user?.activePlan || 'Free Starter (30 Days)'}
                 </span>
                 <span className="text-[#2563eb] bg-[#eff6ff] px-2 py-0.5 rounded-md">
                   Limit: {counts.all} / {user?.listingLimit !== undefined ? user.listingLimit : 2} listings
+                </span>
+                <span className="text-[#b45309] bg-[#fffbeb] px-2 py-0.5 rounded-md">
+                  ⏳ {user?.planExpiresAt
+                    ? `Expires: ${new Date(user.planExpiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                    : 'Starts from 1st listing'}
                 </span>
               </div>
             </div>
@@ -648,12 +651,25 @@ export default function MyListingsPage() {
                   </p>
                 </div>
 
-                <div className="p-3 bg-[#eff6ff] rounded-2xl border border-[#bfdbfe] text-xs">
-                  <span className="text-[#64748b]">Current Active Plan: </span>
-                  <strong className="text-[#2563eb] font-extrabold">{user?.activePlan || 'Free Starter (30 Days)'}</strong>
-                  <span className="mx-2 text-slate-300">|</span>
-                  <span className="text-[#64748b]">Quota: </span>
-                  <strong className="text-emerald-700 font-extrabold">{user?.listingLimit !== undefined ? user.listingLimit : 2} listings</strong>
+                <div className="p-3 bg-[#eff6ff] rounded-2xl border border-[#bfdbfe] text-xs flex flex-wrap items-center gap-2">
+                  <div>
+                    <span className="text-[#64748b]">Current Active Plan: </span>
+                    <strong className="text-[#2563eb] font-extrabold">{user?.activePlan || 'Free Starter (30 Days)'}</strong>
+                  </div>
+                  <span className="text-slate-300">|</span>
+                  <div>
+                    <span className="text-[#64748b]">Quota: </span>
+                    <strong className="text-emerald-700 font-extrabold">{user?.listingLimit !== undefined ? user.listingLimit : 2} listings</strong>
+                  </div>
+                  <span className="text-slate-300">|</span>
+                  <div>
+                    <span className="text-[#64748b]">Validity: </span>
+                    <strong className="text-rose-600 font-extrabold">
+                      {user?.planExpiresAt
+                        ? `Expires ${new Date(user.planExpiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                        : 'Starts from 1st listing'}
+                    </strong>
+                  </div>
                 </div>
               </div>
 

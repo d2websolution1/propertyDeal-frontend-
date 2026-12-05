@@ -79,7 +79,7 @@ const ManageUsers = () => {
 
   // Activate Plan Modal State
   const [planModalUser, setPlanModalUser] = useState(null);
-  const [selectedPlanPreset, setSelectedPlanPreset] = useState("owner-starter");
+  const [selectedPlanPreset, setSelectedPlanPreset] = useState("free-starter");
   const [customPlanForm, setCustomPlanForm] = useState({
     planName: "Free Starter (30 Days)",
     listingLimit: 2,
@@ -93,15 +93,13 @@ const ManageUsers = () => {
   const openPlanModal = (user) => {
     setPlanModalUser(user);
     const curPlan = (user.activePlan || "").toLowerCase();
-    const matchedPreset = PLAN_PRESETS.find(
-      (p) =>
-        p.name.toLowerCase() === curPlan ||
-        (curPlan.includes("499") && p.id === "owner-gold") ||
-        (curPlan.includes("1499") && p.id === "owner-annual") ||
-        (curPlan.includes("999") && p.id === "agent-std") ||
-        (curPlan.includes("1999") && p.id === "agent-pro") ||
-        (curPlan.includes("4999") && p.id === "agent-annual")
-    ) || PLAN_PRESETS[0];
+    const matchedPreset =
+      PLAN_PRESETS.find((p) => p.name.toLowerCase() === curPlan) ||
+      (curPlan.includes("999") || curPlan.includes("pro plan") || curPlan.includes("270")
+        ? PLAN_PRESETS[2]
+        : curPlan.includes("499") || curPlan.includes("gold")
+        ? PLAN_PRESETS[1]
+        : PLAN_PRESETS[0]);
 
     setSelectedPlanPreset(matchedPreset.id);
     setCustomPlanForm({
@@ -317,7 +315,13 @@ const ManageUsers = () => {
       isVerifiedAgent: !!user.isVerifiedAgent,
       agentRequestStatus: user.agentRequestStatus || "none",
       listingLimit: user.listingLimit !== undefined ? user.listingLimit : 2,
-      activePlan: user.activePlan || "Free Starter",
+      activePlan: PLAN_PRESETS.some((p) => p.name === user.activePlan)
+        ? user.activePlan
+        : (user.activePlan || "").toLowerCase().includes("999") || (user.activePlan || "").toLowerCase().includes("270")
+        ? "Pro Plan (270 Days)"
+        : (user.activePlan || "").toLowerCase().includes("499") || (user.activePlan || "").toLowerCase().includes("gold")
+        ? "Gold Plan (90 Days)"
+        : "Free Starter (30 Days)",
     });
     setSaveSuccess(false);
   };
@@ -384,7 +388,7 @@ const ManageUsers = () => {
             <span>👥</span> Manage Platform Users
           </h1>
           <p className="text-gray-500 text-xs sm:text-sm mt-0.5">
-            Registered accounts across India: Owners, Dealers / Agents, Builders & Profile Editing
+            Registered accounts across India: Owners, Dealers / Agents & Profile Editing
           </p>
         </div>
 
@@ -419,7 +423,6 @@ const ManageUsers = () => {
             <option value="">All Categories</option>
             <option value="Owner">Owners</option>
             <option value="Dealer / Agent">Dealers / Agents</option>
-            <option value="Builder">Builders</option>
           </select>
 
           <select
@@ -785,7 +788,6 @@ const ManageUsers = () => {
                   >
                     <option value="Owner">Owner</option>
                     <option value="Dealer / Agent">Dealer / Agent</option>
-                    <option value="Builder">Builder</option>
                   </select>
                 </div>
 
@@ -885,15 +887,11 @@ const ManageUsers = () => {
                     }}
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold outline-none focus:border-blue-600 bg-white"
                   >
-                    <option value="Free Starter (30 Days)">Free Starter (30 Days) - 2 Listings</option>
-                    <option value="Gold Owner Plan (60 Days)">Gold Owner Plan (60 Days) - 5 Listings (₹499)</option>
-                    <option value="Annual Owner Plan (365 Days)">Annual Owner Plan (365 Days) - 20 Listings (₹1499)</option>
-                    <option value="Standard Agent Plan (45 Days)">Standard Agent Plan (45 Days) - 20 Listings (₹999)</option>
-                    <option value="Pro Agent Plan (90 Days)">Pro Agent Plan (90 Days) - 50 Listings (₹1999)</option>
-                    <option value="Annual Agent Plan (365 Days)">Annual Agent Plan (365 Days) - 200 Listings (₹4999)</option>
-                    {!PLAN_PRESETS.some((p) => p.name === editForm.activePlan) && (
-                      <option value={editForm.activePlan}>{editForm.activePlan}</option>
-                    )}
+                    {PLAN_PRESETS.map((preset) => (
+                      <option key={preset.id} value={preset.name}>
+                        {preset.name} - {preset.limit} Listings ({preset.priceLabel})
+                      </option>
+                    ))}
                   </select>
                 </div>
 
