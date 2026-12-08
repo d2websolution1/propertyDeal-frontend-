@@ -32,8 +32,8 @@ const ManageLocations = () => {
   const [loadingFilters, setLoadingFilters] = useState(false);
   const [savingFilters, setSavingFilters] = useState(false);
   const [filterSuccessMsg, setFilterSuccessMsg] = useState("");
-  const [newBhkInput, setNewBhkInput] = useState("");
-  const [newFurnishingInput, setNewFurnishingInput] = useState("");
+  const [filterOptionInputs, setFilterOptionInputs] = useState({ bhkOptions: "", furnishingOptions: "" });
+  const [editingFilterItem, setEditingFilterItem] = useState(null); // { field, index, value }
   const [linkSubAreaInput, setLinkSubAreaInput] = useState({});
 
   // Add / Edit City Modal
@@ -102,15 +102,17 @@ const ManageLocations = () => {
     fetchFilterConfig();
   }, [fetchLocations, fetchAuthorities, fetchFilterConfig]);
 
-  const handleSaveFilterConfig = async (nextConfig = filterConfig) => {
+  const handleSaveFilterConfig = async (nextConfig = filterConfig, customMsg = "Search filter settings saved & applied live to website!") => {
     setSavingFilters(true);
     setFilterSuccessMsg("");
     try {
       const res = await api.put("/admin/filters", nextConfig);
       if (res.data?.config) {
         setFilterConfig(res.data.config);
+      } else {
+        setFilterConfig(nextConfig);
       }
-      setFilterSuccessMsg("Search filter settings saved & applied live to website!");
+      setFilterSuccessMsg(customMsg);
       setTimeout(() => setFilterSuccessMsg(""), 3500);
     } catch (err) {
       alert(err.response?.data?.message || "Failed to save filter configuration");
@@ -118,6 +120,213 @@ const ManageLocations = () => {
       setSavingFilters(false);
     }
   };
+
+  const handleToggleFilterFlag = (flagKey) => {
+    const nextConfig = { ...filterConfig, [flagKey]: !filterConfig[flagKey] };
+    setFilterConfig(nextConfig);
+    handleSaveFilterConfig(nextConfig);
+  };
+
+  const handleAddFilterOption = (field) => {
+    const val = (filterOptionInputs[field] || "").trim();
+    if (!val) return;
+    const current = filterConfig[field] || [];
+    if (current.some((item) => item.toLowerCase() === val.toLowerCase())) {
+      alert(`"${val}" already exists.`);
+      return;
+    }
+    const nextConfig = { ...filterConfig, [field]: [...current, val] };
+    setFilterOptionInputs((prev) => ({ ...prev, [field]: "" }));
+    setFilterConfig(nextConfig);
+    handleSaveFilterConfig(nextConfig, `Added "${val}" and updated live!`);
+  };
+
+  const handleSaveEditedFilterOption = () => {
+    if (!editingFilterItem) return;
+    const { field, index, value } = editingFilterItem;
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    const current = [...(filterConfig[field] || [])];
+    if (
+      current.some(
+        (item, idx) => idx !== index && item.toLowerCase() === trimmed.toLowerCase()
+      )
+    ) {
+      alert(`"${trimmed}" already exists.`);
+      return;
+    }
+    current[index] = trimmed;
+    const nextConfig = { ...filterConfig, [field]: current };
+    setEditingFilterItem(null);
+    setFilterConfig(nextConfig);
+    handleSaveFilterConfig(nextConfig, `Updated to "${trimmed}" live!`);
+  };
+
+  const handleDeleteFilterOption = (field, indexToRemove) => {
+    const current = filterConfig[field] || [];
+    const targetName = current[indexToRemove];
+    const nextList = current.filter((_, idx) => idx !== indexToRemove);
+    const nextConfig = { ...filterConfig, [field]: nextList };
+    if (editingFilterItem?.field === field && editingFilterItem?.index === indexToRemove) {
+      setEditingFilterItem(null);
+    }
+    setFilterConfig(nextConfig);
+    handleSaveFilterConfig(nextConfig, `Removed "${targetName}" live!`);
+  };
+
+  const renderBhkAndFurnishingEditors = () => (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {[
+        {
+          field: "bhkOptions",
+          toggleKey: "enableBhkFilter",
+          title: "🛏️ BHK / Bedrooms Filter Options",
+          desc: "Add, edit, or delete BHK values shown on website (e.g. 1 BHK, 2 BHK, 3 BHK, 4 BHK, 4+ BHK).",
+          placeholder: "Add BHK option (e.g. 5 BHK)...",
+        },
+        {
+          field: "furnishingOptions",
+          toggleKey: "enableFurnishingFilter",
+          title: "🛋️ Furnishing Status Filter Options",
+          desc: "Add, edit, or delete Furnishing values shown on website (e.g. Furnished, Non-furnished, Semi-furnished).",
+          placeholder: "Add furnishing status (e.g. Unfurnished)...",
+        },
+      ].map((section) => {
+        const items = filterConfig[section.field] || [];
+        const isEnabled = filterConfig[section.toggleKey] !== false;
+        return (
+          <div key={section.field} className="p-5 rounded-2xl border border-gray-200 bg-slate-50/50 space-y-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-black text-gray-900">{section.title}</h3>
+                <p className="text-[11px] text-gray-500 mt-0.5">{section.desc}</p>
+              </div>
+              <button
+                type="button"
+                disabled={savingFilters}
+                onClick={() => handleToggleFilterFlag(section.toggleKey)}
+                className={`px-3 py-1 rounded-full text-[11px] font-black border shrink-0 transition-colors cursor-pointer ${
+                  isEnabled
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                    : "bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200"
+                }`}
+                title="Click to Show / Hide this filter on the website"
+              >
+                {isEnabled ? "● Active" : "○ Hidden"}
+              </button>
+            </div>
+
+            {/* Option Chips with Edit & Delete */}
+            <div className="flex flex-wrap gap-2">
+              {items.length === 0 ? (
+                <span className="text-xs text-gray-400 italic">No options added yet.</span>
+              ) : (
+                items.map((opt, idx) => {
+                  const isEditing =
+                    editingFilterItem?.field === section.field &&
+                    editingFilterItem?.index === idx;
+                  return isEditing ? (
+                    <div
+                      key={`${section.field}-edit-${idx}`}
+                      className="bg-white border-2 border-[#005744] rounded-xl px-2 py-1 flex items-center gap-1.5 shadow-xs"
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        value={editingFilterItem.value}
+                        onChange={(e) =>
+                          setEditingFilterItem((prev) => ({ ...prev, value: e.target.value }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleSaveEditedFilterOption();
+                          } else if (e.key === "Escape") {
+                            setEditingFilterItem(null);
+                          }
+                        }}
+                        className="w-28 text-xs font-bold text-gray-900 outline-none bg-transparent"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSaveEditedFilterOption}
+                        disabled={savingFilters}
+                        className="px-2 py-0.5 rounded-lg bg-[#005744] text-white text-[10px] font-bold cursor-pointer"
+                        title="Save change"
+                      >
+                        ✓
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingFilterItem(null)}
+                        className="px-1.5 py-0.5 rounded-lg bg-gray-100 text-gray-600 text-[10px] font-bold cursor-pointer"
+                        title="Cancel"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ) : (
+                    <span
+                      key={`${section.field}-${opt}-${idx}`}
+                      className="bg-white border border-gray-200 text-gray-800 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-2 shadow-2xs"
+                    >
+                      <span>{opt}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingFilterItem({ field: section.field, index: idx, value: opt })
+                        }
+                        className="text-gray-400 hover:text-blue-600 transition-colors text-[11px] cursor-pointer"
+                        title={`Edit "${opt}"`}
+                      >
+                        <i className="fas fa-pen"></i>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingFilters}
+                        onClick={() => handleDeleteFilterOption(section.field, idx)}
+                        className="text-gray-400 hover:text-red-600 font-bold transition-colors text-sm leading-none cursor-pointer"
+                        title={`Delete "${opt}"`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Add New Option */}
+            <div className="flex gap-2 pt-1">
+              <input
+                type="text"
+                placeholder={section.placeholder}
+                value={filterOptionInputs[section.field] || ""}
+                onChange={(e) =>
+                  setFilterOptionInputs((prev) => ({ ...prev, [section.field]: e.target.value }))
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddFilterOption(section.field);
+                  }
+                }}
+                className="flex-1 bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#005744]"
+              />
+              <button
+                type="button"
+                disabled={savingFilters || !(filterOptionInputs[section.field] || "").trim()}
+                onClick={() => handleAddFilterOption(section.field)}
+                className="px-4 py-2 rounded-xl bg-[#005744] hover:bg-[#004737] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                + Add
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 
   const handleOpenAdd = () => {
     setEditingLoc(null);
@@ -463,9 +672,7 @@ const ManageLocations = () => {
                     <input
                       type="checkbox"
                       checked={!!filterConfig[item.key]}
-                      onChange={(e) =>
-                        setFilterConfig((prev) => ({ ...prev, [item.key]: e.target.checked }))
-                      }
+                      onChange={() => handleToggleFilterFlag(item.key)}
                       className="w-4 h-4 mt-0.5 rounded text-emerald-600 accent-emerald-600 cursor-pointer"
                     />
                     <div>
@@ -476,131 +683,7 @@ const ManageLocations = () => {
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* BHK Options Management */}
-                <div className="p-5 rounded-2xl border border-gray-200 bg-slate-50/50 space-y-3">
-                  <div>
-                    <h3 className="text-sm font-black text-gray-900">🛏️ BHK Filter Options</h3>
-                    <p className="text-[11px] text-gray-500">Options shown in the Advanced Search BHK dropdown (auto-sorted A-Z).</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {(filterConfig.bhkOptions || []).map((opt) => (
-                      <span
-                        key={opt}
-                        className="bg-white border border-gray-200 text-gray-800 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-2 shadow-2xs"
-                      >
-                        <span>{opt}</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFilterConfig((prev) => ({
-                              ...prev,
-                              bhkOptions: (prev.bhkOptions || []).filter((o) => o !== opt),
-                            }))
-                          }
-                          className="text-gray-400 hover:text-red-600 font-bold cursor-pointer"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex gap-2 pt-1">
-                    <input
-                      type="text"
-                      placeholder="Add BHK option (e.g. 5 BHK)..."
-                      value={newBhkInput}
-                      onChange={(e) => setNewBhkInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          const val = newBhkInput.trim();
-                          if (val && !(filterConfig.bhkOptions || []).includes(val)) {
-                            setFilterConfig((prev) => ({ ...prev, bhkOptions: [...(prev.bhkOptions || []), val] }));
-                            setNewBhkInput("");
-                          }
-                        }
-                      }}
-                      className="flex-1 bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#005744]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const val = newBhkInput.trim();
-                        if (val && !(filterConfig.bhkOptions || []).includes(val)) {
-                          setFilterConfig((prev) => ({ ...prev, bhkOptions: [...(prev.bhkOptions || []), val] }));
-                          setNewBhkInput("");
-                        }
-                      }}
-                      className="px-4 py-2 rounded-xl bg-[#005744] text-white text-xs font-bold cursor-pointer"
-                    >
-                      + Add
-                    </button>
-                  </div>
-                </div>
-
-                {/* Furnishing Options Management */}
-                <div className="p-5 rounded-2xl border border-gray-200 bg-slate-50/50 space-y-3">
-                  <div>
-                    <h3 className="text-sm font-black text-gray-900">🛋️ Furnishing Filter Options</h3>
-                    <p className="text-[11px] text-gray-500">Options shown in Furnishing dropdown (e.g. Furnished, Non-furnished, Semi-furnished).</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {(filterConfig.furnishingOptions || []).map((opt) => (
-                      <span
-                        key={opt}
-                        className="bg-white border border-gray-200 text-gray-800 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-2 shadow-2xs"
-                      >
-                        <span>{opt}</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFilterConfig((prev) => ({
-                              ...prev,
-                              furnishingOptions: (prev.furnishingOptions || []).filter((o) => o !== opt),
-                            }))
-                          }
-                          className="text-gray-400 hover:text-red-600 font-bold cursor-pointer"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex gap-2 pt-1">
-                    <input
-                      type="text"
-                      placeholder="Add furnishing option..."
-                      value={newFurnishingInput}
-                      onChange={(e) => setNewFurnishingInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          const val = newFurnishingInput.trim();
-                          if (val && !(filterConfig.furnishingOptions || []).includes(val)) {
-                            setFilterConfig((prev) => ({ ...prev, furnishingOptions: [...(prev.furnishingOptions || []), val] }));
-                            setNewFurnishingInput("");
-                          }
-                        }
-                      }}
-                      className="flex-1 bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#005744]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const val = newFurnishingInput.trim();
-                        if (val && !(filterConfig.furnishingOptions || []).includes(val)) {
-                          setFilterConfig((prev) => ({ ...prev, furnishingOptions: [...(prev.furnishingOptions || []), val] }));
-                          setNewFurnishingInput("");
-                        }
-                      }}
-                      className="px-4 py-2 rounded-xl bg-[#005744] text-white text-xs font-bold cursor-pointer"
-                    >
-                      + Add
-                    </button>
-                  </div>
-                </div>
-              </div>
+              {renderBhkAndFurnishingEditors()}
             </div>
           )}
         </div>
@@ -935,6 +1018,38 @@ const ManageLocations = () => {
               })}
             </div>
           )}
+
+          {/* Direct BHK & Furnishing Filter Content Manager right on Manage Locations page */}
+          <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100">
+              <div>
+                <h2 className="text-base font-black text-gray-900 flex items-center gap-2">
+                  <span>🎛️</span> BHK / Bedrooms &amp; Furnishing Status Filter Content
+                </h2>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Add, edit (✏️), delete (×), or toggle Active/Hidden right here — changes auto-save live to Website Search Filters.
+                </p>
+              </div>
+              {savingFilters && (
+                <span className="text-xs font-bold text-[#005744] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                  Saving live...
+                </span>
+              )}
+            </div>
+
+            {filterSuccessMsg && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+                <span>✅</span>
+                <span>{filterSuccessMsg}</span>
+              </div>
+            )}
+
+            {loadingFilters ? (
+              <div className="py-6 text-center text-xs text-gray-400">Loading filter options...</div>
+            ) : (
+              renderBhkAndFurnishingEditors()
+            )}
+          </div>
         </>
       )}
 
