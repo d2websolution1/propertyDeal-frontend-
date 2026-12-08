@@ -14,6 +14,7 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
   const [forgotStep, setForgotStep] = useState('email'); // 'email' | 'reset'
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [resetFieldsReady, setResetFieldsReady] = useState(false);
 
   // Form fields
   const [name, setName] = useState('');
@@ -75,6 +76,21 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
       if (interval) clearInterval(interval);
     };
   }, [step, mode, forgotStep, timer]);
+
+  // Prevent browser password-manager autofill on Forgot Password OTP & New Password inputs
+  useEffect(() => {
+    if (mode === 'forgot' && forgotStep === 'reset') {
+      setResetFieldsReady(false);
+      setOtp('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      const unlockTimer = setTimeout(() => {
+        setResetFieldsReady(true);
+      }, 150);
+      return () => clearTimeout(unlockTimer);
+    }
+    setResetFieldsReady(true);
+  }, [mode, forgotStep]);
 
   if (!isOpen) return null;
 
@@ -417,7 +433,7 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
 
           {mode === 'login' ? (
             /* ── SIGN IN FORM: GMAIL & PASSWORD ── */
-            <form onSubmit={handleLoginSubmit} className="space-y-3.5">
+            <form key="login-form" onSubmit={handleLoginSubmit} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-bold text-[#142D4E] mb-1">
                   Gmail / Email Address <span className="text-[#D62839]">*</span>
@@ -442,6 +458,9 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
                     onClick={() => {
                       setMode('forgot');
                       setForgotStep('email');
+                      setOtp('');
+                      setNewPassword('');
+                      setConfirmNewPassword('');
                       setError('');
                       setSuccessMsg('');
                     }}
@@ -486,7 +505,7 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
           ) : mode === 'forgot' ? (
             forgotStep === 'email' ? (
               /* ── FORGOT PASSWORD STEP 1: ENTER GMAIL ── */
-              <form onSubmit={handleForgotSendOtp} className="space-y-4">
+              <form key="forgot-email-form" onSubmit={handleForgotSendOtp} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-[#142D4E] mb-1">
                     Registered Gmail / Email Address <span className="text-[#D62839]">*</span>
@@ -526,7 +545,7 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
               </form>
             ) : (
               /* ── FORGOT PASSWORD STEP 2: OTP + NEW PASSWORD ── */
-              <form onSubmit={handleResetPasswordSubmit} className="space-y-3.5">
+              <form key="forgot-reset-form" onSubmit={handleResetPasswordSubmit} autoComplete="off" className="space-y-3.5">
                 <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3 text-center">
                   <div className="text-xs font-bold text-[#142D4E]">Reset OTP sent to {email}</div>
                   <div className="text-[10px] text-slate-500 mt-0.5 italic">
@@ -539,9 +558,15 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
                     6-Digit OTP Code <span className="text-[#D62839]">*</span>
                   </label>
                   <input
+                    key="forgot-otp-input"
+                    id="forgot-otp-input"
+                    name="otp-verification-code"
                     type="text"
                     required
                     autoFocus
+                    autoComplete="one-time-code"
+                    readOnly={!resetFieldsReady}
+                    onFocus={() => setResetFieldsReady(true)}
                     inputMode="numeric"
                     pattern="[0-9]*"
                     maxLength={6}
@@ -557,9 +582,15 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
                     New Password <span className="text-[#D62839]">*</span>
                   </label>
                   <input
+                    key="forgot-new-password"
+                    id="forgot-new-password"
+                    name="new-password"
                     type="password"
                     required
                     minLength={6}
+                    autoComplete="new-password"
+                    readOnly={!resetFieldsReady}
+                    onFocus={() => setResetFieldsReady(true)}
                     placeholder="Minimum 6 characters"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
@@ -572,9 +603,15 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
                     Confirm New Password <span className="text-[#D62839]">*</span>
                   </label>
                   <input
+                    key="forgot-confirm-password"
+                    id="forgot-confirm-password"
+                    name="confirm-new-password"
                     type="password"
                     required
                     minLength={6}
+                    autoComplete="new-password"
+                    readOnly={!resetFieldsReady}
+                    onFocus={() => setResetFieldsReady(true)}
                     placeholder="Re-enter new password"
                     value={confirmNewPassword}
                     onChange={(e) => setConfirmNewPassword(e.target.value)}
@@ -622,7 +659,7 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
             )
           ) : step === 'otp' ? (
             /* ── STEP 2: OTP VERIFICATION FORM ── */
-            <form onSubmit={handleVerifyOtpSubmit} className="space-y-4">
+            <form key="signup-otp-form" onSubmit={handleVerifyOtpSubmit} autoComplete="off" className="space-y-4">
               <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 text-center">
                 <div className="text-2xl mb-1">✉️</div>
                 <div className="text-xs font-bold text-[#142D4E]">OTP sent to your Gmail</div>
@@ -637,9 +674,13 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
                   Enter 6-Digit Verification Code <span className="text-[#D62839]">*</span>
                 </label>
                 <input
+                  key="signup-otp-input"
+                  id="signup-otp-input"
+                  name="otp-verification-code"
                   type="text"
                   required
                   autoFocus
+                  autoComplete="one-time-code"
                   inputMode="numeric"
                   pattern="[0-9]*"
                   maxLength={6}
