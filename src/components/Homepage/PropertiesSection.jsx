@@ -395,16 +395,24 @@ const PropertiesSection = ({ category = 'buy', city = 'Mumbai' }) => {
   const [budget, setBudget] = useState('');
   const [availableCities, setAvailableCities] = useState([]);
 
-  // Load ONLY dynamic cities configured in Admin Panel (/locations)
+  // Load ONLY dynamic cities configured in Admin Panel (/locations), sorted A -> Z
   useEffect(() => {
     axios
       .get(`${API_BASE_URL}/locations`)
       .then((res) => {
         if (Array.isArray(res.data?.locations)) {
           const fetchedCities = res.data.locations.map((l) => l.city).filter(Boolean);
-          setAvailableCities(Array.from(new Set(fetchedCities)));
+          setAvailableCities(
+            Array.from(new Set(fetchedCities)).sort((a, b) =>
+              a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+            )
+          );
         } else if (Array.isArray(res.data?.cities)) {
-          setAvailableCities(Array.from(new Set(res.data.cities.filter(Boolean))));
+          setAvailableCities(
+            Array.from(new Set(res.data.cities.filter(Boolean))).sort((a, b) =>
+              a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+            )
+          );
         }
       })
       .catch(() => {});
@@ -680,8 +688,8 @@ const PropertiesSection = ({ category = 'buy', city = 'Mumbai' }) => {
                 onChange={(e) => setPurpose(e.target.value)}
                 className="w-full px-3.5 py-3 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-bold text-[#142D4E] outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100 transition-all cursor-pointer"
               >
-                <option value="sale">For Sale (Buy)</option>
                 <option value="rent">For Rent / Lease</option>
+                <option value="sale">For Sale (Buy)</option>
               </select>
             </div>
 
@@ -696,12 +704,12 @@ const PropertiesSection = ({ category = 'buy', city = 'Mumbai' }) => {
                 className="w-full px-3 py-2.5 rounded-xl border border-[#cbd5e1] bg-[#F3F5F8] text-xs font-bold text-[#142D4E] outline-none focus:border-[#D62839] focus:bg-white transition-colors cursor-pointer"
               >
                 <option value="all">All Categories</option>
-                <option value="Residential">Residential</option>
                 <option value="Commercial">Commercial</option>
+                <option value="Residential">Residential</option>
               </select>
             </div>
 
-            {/* 3. Property Type Dropdown */}
+            {/* 3. Property Type Dropdown (Sorted A -> Z) */}
             <div className="w-full">
               <label className="block text-[10.5px] font-extrabold text-[#64748B] uppercase tracking-wider mb-1">
                 Property Type
@@ -712,17 +720,23 @@ const PropertiesSection = ({ category = 'buy', city = 'Mumbai' }) => {
                 className="w-full px-3 py-2.5 rounded-xl border border-[#cbd5e1] bg-[#F3F5F8] text-xs font-bold text-[#142D4E] outline-none focus:border-[#D62839] focus:bg-white transition-colors cursor-pointer"
               >
                 <option value="">All Types</option>
-                <option value="Flat">Flat / Apartment</option>
-                <option value="House/villa">House / Villa</option>
-                <option value="Plot">Plot / Land</option>
-                <option value="Farm house">Farm house</option>
-                <option value="Building">Building / Floor</option>
-                <option value="Studio Apartment">Studio Apartment</option>
-                <option value="room">Room</option>
-                <option value="Pg/hostel">PG / Hostel</option>
-                <option value="office space">Office Space</option>
-                <option value="Commercial space">Commercial Space</option>
-                <option value="Other">Other</option>
+                {[
+                  { value: 'Building', label: 'Building / Floor' },
+                  { value: 'Commercial space', label: 'Commercial Space' },
+                  { value: 'Farm house', label: 'Farm house' },
+                  { value: 'Flat', label: 'Flat / Apartment' },
+                  { value: 'House/villa', label: 'House / Villa' },
+                  { value: 'office space', label: 'Office Space' },
+                  { value: 'Other', label: 'Other' },
+                  { value: 'Pg/hostel', label: 'PG / Hostel' },
+                  { value: 'Plot', label: 'Plot / Land' },
+                  { value: 'room', label: 'Room' },
+                  { value: 'Studio Apartment', label: 'Studio Apartment' },
+                ]
+                  .sort((a, b) => a.label.localeCompare(b.label))
+                  .map((pt) => (
+                    <option key={pt.value} value={pt.value}>{pt.label}</option>
+                  ))}
               </select>
             </div>
 

@@ -234,9 +234,9 @@ const Header = () => {
     { title: "Housing Research", desc: "Data-driven quarterly real estate market reports", link: "/blogs" },
   ];
 
-  const filteredCities = dynamicCities.filter((c) =>
-    c.toLowerCase().includes(citySearch.toLowerCase())
-  );
+  const filteredCities = dynamicCities
+    .filter((c) => c.toLowerCase().includes(citySearch.toLowerCase()))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
 
   return (
     <header

@@ -7,10 +7,13 @@ import { PropertyDealLogo } from './Header';
 
 const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/my-listings' }) => {
   const navigate = useNavigate();
-  const { login, sendOtp, verifyOtp } = useAuth();
+  const { login, sendOtp, verifyOtp, sendForgotPasswordOtp, resetPasswordWithOtp } = useAuth();
 
-  const [mode, setMode] = useState(initialMode); // 'login' | 'signup'
+  const [mode, setMode] = useState(initialMode); // 'login' | 'signup' | 'forgot'
   const [step, setStep] = useState('form'); // 'form' | 'otp' (only used in signup)
+  const [forgotStep, setForgotStep] = useState('email'); // 'email' | 'reset'
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
   // Form fields
   const [name, setName] = useState('');
@@ -32,7 +35,10 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
     if (!isOpen) return;
     setMode(initialMode);
     setStep('form');
+    setForgotStep('email');
     setOtp('');
+    setNewPassword('');
+    setConfirmNewPassword('');
     setError('');
     setSuccessMsg('');
 
@@ -60,7 +66,7 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
   // OTP Countdown timer
   useEffect(() => {
     let interval = null;
-    if (step === 'otp' && timer > 0) {
+    if ((step === 'otp' || (mode === 'forgot' && forgotStep === 'reset')) && timer > 0) {
       interval = setInterval(() => {
         setTimer((prev) => prev - 1);
       }, 1000);
@@ -68,7 +74,7 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [step, timer]);
+  }, [step, mode, forgotStep, timer]);
 
   if (!isOpen) return null;
 
@@ -223,6 +229,96 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
     }
   };
 
+  // Forgot Password Step 1: Send Reset OTP to Gmail
+  const handleForgotSendOtp = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccessMsg('');
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setError('Please enter your registered Gmail / Email address.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await sendForgotPasswordOtp(cleanEmail);
+      setForgotStep('reset');
+      setOtp('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setTimer(60);
+      setSuccessMsg(res?.message || `Password reset OTP sent to ${cleanEmail}.`);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not send reset OTP. Please check your Gmail address.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Forgot Password Step 2: Verify OTP & Update Password
+  const handleResetPasswordSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccessMsg('');
+
+    const cleanOtp = otp.trim().replace(/\D/g, '');
+    if (cleanOtp.length !== 6) {
+      setError('Please enter the 6-digit OTP sent to your Gmail.');
+      return;
+    }
+    if (!newPassword || newPassword.trim().length < 6) {
+      setError('New password must be at least 6 characters long.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError('New password and Confirm password do not match.');
+      return;
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    try {
+      setLoading(true);
+      const res = await resetPasswordWithOtp({
+        email: cleanEmail,
+        otp: cleanOtp,
+        newPassword: newPassword.trim(),
+      });
+      setSuccessMsg(res?.message || 'Password updated successfully! Please Sign In with your new password.');
+      setPassword('');
+      setOtp('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setTimeout(() => {
+        setMode('login');
+        setForgotStep('email');
+      }, 900);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to reset password. Check your OTP and try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Resend Forgot Password OTP
+  const handleResendForgotOtp = async () => {
+    if (timer > 0 || loading) return;
+    setError('');
+    setSuccessMsg('');
+    const cleanEmail = email.trim().toLowerCase();
+    try {
+      setLoading(true);
+      const res = await sendForgotPasswordOtp(cleanEmail);
+      setTimer(60);
+      setSuccessMsg(res?.message || `New password reset OTP sent to ${cleanEmail}.`);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to resend OTP.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return createPortal(
     <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 select-none">
       {/* Backdrop */}
@@ -285,16 +381,22 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
             <h3 className="text-xl font-black text-[#142D4E]">
               {mode === 'login'
                 ? 'Sign In with Gmail & Password'
-                : step === 'otp'
-                  ? 'Verify Your Gmail'
-                  : 'Create Your Account'}
+                : mode === 'forgot'
+                  ? (forgotStep === 'reset' ? 'Set New Password' : 'Forgot Password')
+                  : step === 'otp'
+                    ? 'Verify Your Gmail'
+                    : 'Create Your Account'}
             </h3>
             <p className="text-xs text-[#64748B] mt-1">
               {mode === 'login'
                 ? 'Enter your registered Gmail & password to access your dashboard'
-                : step === 'otp'
-                  ? `Enter the 6-digit OTP code sent to ${email}`
-                  : 'Fill in your details to receive an OTP on your Gmail'}
+                : mode === 'forgot'
+                  ? (forgotStep === 'reset'
+                    ? `Enter the 6-digit OTP sent to ${email} and choose a new password`
+                    : 'Enter your registered Gmail to receive a 6-digit password reset OTP')
+                  : step === 'otp'
+                    ? `Enter the 6-digit OTP code sent to ${email}`
+                    : 'Fill in your details to receive an OTP on your Gmail'}
             </p>
           </div>
 
@@ -331,9 +433,23 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#142D4E] mb-1">
-                  Password <span className="text-[#D62839]">*</span>
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-[#142D4E]">
+                    Password <span className="text-[#D62839]">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('forgot');
+                      setForgotStep('email');
+                      setError('');
+                      setSuccessMsg('');
+                    }}
+                    className="text-[11px] font-bold text-[#D62839] hover:underline cursor-pointer"
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
                 <input
                   type="password"
                   required
@@ -367,6 +483,143 @@ const ClientAuthModal = ({ isOpen, onClose, initialMode = 'login', nextUrl = '/m
                 </button>
               </div>
             </form>
+          ) : mode === 'forgot' ? (
+            forgotStep === 'email' ? (
+              /* ── FORGOT PASSWORD STEP 1: ENTER GMAIL ── */
+              <form onSubmit={handleForgotSendOtp} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#142D4E] mb-1">
+                    Registered Gmail / Email Address <span className="text-[#D62839]">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    autoFocus
+                    placeholder="e.g. yourname@gmail.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-[#142D4E] outline-none focus:border-[#D62839] focus:ring-1 focus:ring-[#D62839] bg-[#F3F5F8]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-3 px-4 rounded-xl bg-[#D62839] hover:bg-[#b81d2c] text-white text-xs font-extrabold shadow-md transition-all cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
+                >
+                  {loading ? 'Sending Reset OTP...' : 'Send Reset OTP to Gmail →'}
+                </button>
+
+                <div className="text-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('login');
+                      setError('');
+                      setSuccessMsg('');
+                    }}
+                    className="text-xs font-bold text-[#142D4E] hover:text-[#D62839] cursor-pointer"
+                  >
+                    ← Back to Sign In
+                  </button>
+                </div>
+              </form>
+            ) : (
+              /* ── FORGOT PASSWORD STEP 2: OTP + NEW PASSWORD ── */
+              <form onSubmit={handleResetPasswordSubmit} className="space-y-3.5">
+                <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-3 text-center">
+                  <div className="text-xs font-bold text-[#142D4E]">Reset OTP sent to {email}</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5 italic">
+                    Check Inbox and Spam / Junk folder
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#142D4E] mb-1 text-center">
+                    6-Digit OTP Code <span className="text-[#D62839]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    placeholder="• • • • • •"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    className="w-full px-4 py-2.5 rounded-2xl border-2 border-slate-300 text-center text-xl font-black text-[#142D4E] tracking-[0.35em] outline-none focus:border-[#D62839] bg-[#F3F5F8]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#142D4E] mb-1">
+                    New Password <span className="text-[#D62839]">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    placeholder="Minimum 6 characters"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-[#142D4E] outline-none focus:border-[#D62839] bg-[#F3F5F8]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#142D4E] mb-1">
+                    Confirm New Password <span className="text-[#D62839]">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    placeholder="Re-enter new password"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-[#142D4E] outline-none focus:border-[#D62839] bg-[#F3F5F8]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || otp.trim().length !== 6}
+                  className="w-full py-3 px-4 rounded-xl bg-[#005744] hover:bg-[#004737] text-white text-xs font-extrabold shadow-md transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {loading ? 'Updating Password...' : 'Reset Password & Continue ✓'}
+                </button>
+
+                <div className="flex items-center justify-between text-xs pt-1 px-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotStep('email');
+                      setError('');
+                      setSuccessMsg('');
+                    }}
+                    className="text-slate-500 hover:text-[#142D4E] font-medium cursor-pointer"
+                  >
+                    ← Change Gmail
+                  </button>
+
+                  {timer > 0 ? (
+                    <span className="text-slate-400 font-medium text-[11px]">
+                      Resend in <strong className="text-slate-600">{timer}s</strong>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleResendForgotOtp}
+                      disabled={loading}
+                      className="text-[#D62839] hover:underline font-bold cursor-pointer"
+                    >
+                      Resend OTP
+                    </button>
+                  )}
+                </div>
+              </form>
+            )
           ) : step === 'otp' ? (
             /* ── STEP 2: OTP VERIFICATION FORM ── */
             <form onSubmit={handleVerifyOtpSubmit} className="space-y-4">

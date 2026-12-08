@@ -94,6 +94,16 @@ export const AuthProvider = ({ children }) => {
     return normalized;
   }, []);
 
+  const sendForgotPasswordOtp = useCallback(async (email) => {
+    const res = await api.post("/auth/forgot-password/send-otp", { email });
+    return res.data;
+  }, []);
+
+  const resetPasswordWithOtp = useCallback(async ({ email, otp, newPassword }) => {
+    const res = await api.post("/auth/forgot-password/reset", { email, otp, newPassword });
+    return res.data;
+  }, []);
+
   const googleAuth = useCallback(async (payload) => {
     const res = await api.post("/auth/google-auth", payload);
     const { token, user: authedUser } = res.data;
@@ -174,6 +184,8 @@ export const AuthProvider = ({ children }) => {
     register,
     sendOtp,
     verifyOtp,
+    sendForgotPasswordOtp,
+    resetPasswordWithOtp,
     googleAuth,
     instantGmailAuth,
     mobileRegister,

@@ -17,7 +17,24 @@ const ManageLocations = () => {
   const [loading, setLoading] = useState(true);
   const [loadingAuth, setLoadingAuth] = useState(false);
   const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState("locations"); // "locations" or "authorities"
+  const [activeTab, setActiveTab] = useState("locations"); // "locations" | "authorities" | "filters"
+
+  // Search Filters Config (Admin Control for Sub Area, Township, BHK, Furnishing, A-Z sorting)
+  const [filterConfig, setFilterConfig] = useState({
+    enableSubAreaFilter: true,
+    enableTownshipFilter: true,
+    enableBhkFilter: true,
+    enableFurnishingFilter: true,
+    sortAlphabetically: true,
+    bhkOptions: ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "4+ BHK"],
+    furnishingOptions: ["Furnished", "Non-furnished", "Semi-furnished"],
+  });
+  const [loadingFilters, setLoadingFilters] = useState(false);
+  const [savingFilters, setSavingFilters] = useState(false);
+  const [filterSuccessMsg, setFilterSuccessMsg] = useState("");
+  const [newBhkInput, setNewBhkInput] = useState("");
+  const [newFurnishingInput, setNewFurnishingInput] = useState("");
+  const [linkSubAreaInput, setLinkSubAreaInput] = useState({});
 
   // Add / Edit City Modal
   const [showModal, setShowModal] = useState(false);
@@ -65,10 +82,42 @@ const ManageLocations = () => {
     }
   }, []);
 
+  const fetchFilterConfig = useCallback(async () => {
+    setLoadingFilters(true);
+    try {
+      const res = await api.get("/admin/filters");
+      if (res.data?.config) {
+        setFilterConfig(res.data.config);
+      }
+    } catch (err) {
+      console.error("Failed to fetch search filter config:", err);
+    } finally {
+      setLoadingFilters(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchLocations();
     fetchAuthorities();
-  }, [fetchLocations, fetchAuthorities]);
+    fetchFilterConfig();
+  }, [fetchLocations, fetchAuthorities, fetchFilterConfig]);
+
+  const handleSaveFilterConfig = async (nextConfig = filterConfig) => {
+    setSavingFilters(true);
+    setFilterSuccessMsg("");
+    try {
+      const res = await api.put("/admin/filters", nextConfig);
+      if (res.data?.config) {
+        setFilterConfig(res.data.config);
+      }
+      setFilterSuccessMsg("Search filter settings saved & applied live to website!");
+      setTimeout(() => setFilterSuccessMsg(""), 3500);
+    } catch (err) {
+      alert(err.response?.data?.message || "Failed to save filter configuration");
+    } finally {
+      setSavingFilters(false);
+    }
+  };
 
   const handleOpenAdd = () => {
     setEditingLoc(null);
@@ -191,14 +240,18 @@ const ManageLocations = () => {
     }
   };
 
-  // Quick Township Handlers
+  // Quick Township Handlers (with optional Sub Area linking)
   const handleQuickAddTownship = async (loc) => {
     const id = loc.id || loc._id;
     const townshipName = (newTownshipInput[id] || "").trim();
     if (!townshipName) return;
+    const targetSubArea = (linkSubAreaInput[id] || "").trim();
 
     try {
-      const res = await api.post(`/admin/locations/${id}/townships`, { township: townshipName });
+      const res = await api.post(`/admin/locations/${id}/townships`, {
+        township: townshipName,
+        ...(targetSubArea ? { subArea: targetSubArea } : {}),
+      });
       setLocations((prev) =>
         prev.map((l) => ((l.id || l._id) === id ? res.data : l))
       );
@@ -211,9 +264,18 @@ const ManageLocations = () => {
   const handleRemoveTownship = async (loc, townshipToRemove) => {
     const id = loc.id || loc._id;
     const updatedTownships = (loc.townships || []).filter((t) => t !== townshipToRemove);
+    const updatedMap = { ...(loc.subAreaTownships || {}) };
+    Object.keys(updatedMap).forEach((sa) => {
+      if (Array.isArray(updatedMap[sa])) {
+        updatedMap[sa] = updatedMap[sa].filter((t) => t !== townshipToRemove);
+      }
+    });
 
     try {
-      const res = await api.put(`/admin/locations/${id}`, { townships: updatedTownships });
+      const res = await api.put(`/admin/locations/${id}`, {
+        townships: updatedTownships,
+        subAreaTownships: updatedMap,
+      });
       setLocations((prev) =>
         prev.map((l) => ((l.id || l._id) === id ? res.data : l))
       );
@@ -308,7 +370,17 @@ const ManageLocations = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            onClick={() => setActiveTab("filters")}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === "filters"
+                ? "bg-[#D62839] text-white shadow-xs"
+                : "bg-white border border-gray-200 text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            🎛️ Search Filters
+          </button>
           <button
             onClick={() => setActiveTab("authorities")}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
@@ -337,6 +409,202 @@ const ManageLocations = () => {
           </button>
         </div>
       </div>
+
+      {/* ── TAB 0: ADMIN SEARCH FILTERS CONTROL (BHK, FURNISHING, SUBAREA/TOWNSHIP, A-Z) ── */}
+      {activeTab === "filters" && (
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-xs space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
+            <div>
+              <h2 className="text-base font-black text-gray-900 flex items-center gap-2">
+                <span>🎛️</span> Website Advanced Search Filters Control
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Control Sub Area, Township, BHK (2 BHK, 3 BHK, etc.), Furnishing (Furnished, Non-furnished), and A-Z sorting across the frontend.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={savingFilters}
+              onClick={() => handleSaveFilterConfig()}
+              className="px-5 py-2.5 rounded-xl bg-[#D62839] hover:bg-[#b81d2c] text-white text-xs font-black shadow-md transition-all cursor-pointer disabled:opacity-50"
+            >
+              {savingFilters ? "Saving..." : "💾 Save Filter Settings"}
+            </button>
+          </div>
+
+          {filterSuccessMsg && (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+              <span>✅</span>
+              <span>{filterSuccessMsg}</span>
+            </div>
+          )}
+
+          {loadingFilters ? (
+            <div className="py-10 text-center text-xs text-gray-400">Loading filter settings...</div>
+          ) : (
+            <div className="space-y-6">
+              {/* Filter Visibility & Sorting Toggles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {[
+                  { key: "enableSubAreaFilter", label: "Show Sub Area Filter", desc: "Separate Sub Area multiselect after City" },
+                  { key: "enableTownshipFilter", label: "Show Township Filter", desc: "Enabled after Sub Area is selected" },
+                  { key: "enableBhkFilter", label: "Show BHK Filter", desc: "Filter by 1 BHK, 2 BHK, 3 BHK, etc." },
+                  { key: "enableFurnishingFilter", label: "Show Furnishing Filter", desc: "Filter by Furnished, Non-furnished, Semi" },
+                  { key: "sortAlphabetically", label: "Sort All Dropdowns A → Z", desc: "Alphabetically sort all filter dropdowns" },
+                ].map((item) => (
+                  <label
+                    key={item.key}
+                    className={`p-4 rounded-2xl border cursor-pointer flex items-start gap-3 transition-all ${
+                      filterConfig[item.key]
+                        ? "border-emerald-300 bg-emerald-50/40"
+                        : "border-gray-200 bg-gray-50/50"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={!!filterConfig[item.key]}
+                      onChange={(e) =>
+                        setFilterConfig((prev) => ({ ...prev, [item.key]: e.target.checked }))
+                      }
+                      className="w-4 h-4 mt-0.5 rounded text-emerald-600 accent-emerald-600 cursor-pointer"
+                    />
+                    <div>
+                      <span className="text-xs font-black text-gray-900 block">{item.label}</span>
+                      <span className="text-[11px] text-gray-500">{item.desc}</span>
+                    </div>
+                  </label>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* BHK Options Management */}
+                <div className="p-5 rounded-2xl border border-gray-200 bg-slate-50/50 space-y-3">
+                  <div>
+                    <h3 className="text-sm font-black text-gray-900">🛏️ BHK Filter Options</h3>
+                    <p className="text-[11px] text-gray-500">Options shown in the Advanced Search BHK dropdown (auto-sorted A-Z).</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(filterConfig.bhkOptions || []).map((opt) => (
+                      <span
+                        key={opt}
+                        className="bg-white border border-gray-200 text-gray-800 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-2 shadow-2xs"
+                      >
+                        <span>{opt}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFilterConfig((prev) => ({
+                              ...prev,
+                              bhkOptions: (prev.bhkOptions || []).filter((o) => o !== opt),
+                            }))
+                          }
+                          className="text-gray-400 hover:text-red-600 font-bold cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <input
+                      type="text"
+                      placeholder="Add BHK option (e.g. 5 BHK)..."
+                      value={newBhkInput}
+                      onChange={(e) => setNewBhkInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          const val = newBhkInput.trim();
+                          if (val && !(filterConfig.bhkOptions || []).includes(val)) {
+                            setFilterConfig((prev) => ({ ...prev, bhkOptions: [...(prev.bhkOptions || []), val] }));
+                            setNewBhkInput("");
+                          }
+                        }
+                      }}
+                      className="flex-1 bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#005744]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const val = newBhkInput.trim();
+                        if (val && !(filterConfig.bhkOptions || []).includes(val)) {
+                          setFilterConfig((prev) => ({ ...prev, bhkOptions: [...(prev.bhkOptions || []), val] }));
+                          setNewBhkInput("");
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#005744] text-white text-xs font-bold cursor-pointer"
+                    >
+                      + Add
+                    </button>
+                  </div>
+                </div>
+
+                {/* Furnishing Options Management */}
+                <div className="p-5 rounded-2xl border border-gray-200 bg-slate-50/50 space-y-3">
+                  <div>
+                    <h3 className="text-sm font-black text-gray-900">🛋️ Furnishing Filter Options</h3>
+                    <p className="text-[11px] text-gray-500">Options shown in Furnishing dropdown (e.g. Furnished, Non-furnished, Semi-furnished).</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(filterConfig.furnishingOptions || []).map((opt) => (
+                      <span
+                        key={opt}
+                        className="bg-white border border-gray-200 text-gray-800 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-2 shadow-2xs"
+                      >
+                        <span>{opt}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFilterConfig((prev) => ({
+                              ...prev,
+                              furnishingOptions: (prev.furnishingOptions || []).filter((o) => o !== opt),
+                            }))
+                          }
+                          className="text-gray-400 hover:text-red-600 font-bold cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <input
+                      type="text"
+                      placeholder="Add furnishing option..."
+                      value={newFurnishingInput}
+                      onChange={(e) => setNewFurnishingInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          const val = newFurnishingInput.trim();
+                          if (val && !(filterConfig.furnishingOptions || []).includes(val)) {
+                            setFilterConfig((prev) => ({ ...prev, furnishingOptions: [...(prev.furnishingOptions || []), val] }));
+                            setNewFurnishingInput("");
+                          }
+                        }
+                      }}
+                      className="flex-1 bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-[#005744]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const val = newFurnishingInput.trim();
+                        if (val && !(filterConfig.furnishingOptions || []).includes(val)) {
+                          setFilterConfig((prev) => ({ ...prev, furnishingOptions: [...(prev.furnishingOptions || []), val] }));
+                          setNewFurnishingInput("");
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#005744] text-white text-xs font-bold cursor-pointer"
+                    >
+                      + Add
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ── TAB 1: AUTHORITIES MANAGEMENT ── */}
       {activeTab === "authorities" && (
@@ -568,29 +836,45 @@ const ManageLocations = () => {
                             ))
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5 mt-1.5">
-                          <input
-                            type="text"
-                            placeholder="Add township/project..."
-                            value={newTownshipInput[locId] || ""}
-                            onChange={(e) =>
-                              setNewTownshipInput({ ...newTownshipInput, [locId]: e.target.value })
-                            }
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                handleQuickAddTownship(loc);
+                        <div className="space-y-1.5 mt-1.5">
+                          {subAreas.length > 0 && (
+                            <select
+                              value={linkSubAreaInput[locId] || ""}
+                              onChange={(e) =>
+                                setLinkSubAreaInput({ ...linkSubAreaInput, [locId]: e.target.value })
                               }
-                            }}
-                            className="flex-1 bg-blue-50/30 border border-blue-200 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-blue-600 focus:bg-white"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleQuickAddTownship(loc)}
-                            className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold cursor-pointer"
-                          >
-                            +
-                          </button>
+                              className="w-full bg-blue-50/30 border border-blue-200 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-blue-900 outline-none focus:border-blue-600"
+                            >
+                              <option value="">All Sub Areas (City-wide township)</option>
+                              {[...subAreas].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })).map((sa) => (
+                                <option key={sa} value={sa}>Link to Sub Area: {sa}</option>
+                              ))}
+                            </select>
+                          )}
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              placeholder="Add township/project..."
+                              value={newTownshipInput[locId] || ""}
+                              onChange={(e) =>
+                                setNewTownshipInput({ ...newTownshipInput, [locId]: e.target.value })
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  handleQuickAddTownship(loc);
+                                }
+                              }}
+                              className="flex-1 bg-blue-50/30 border border-blue-200 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-blue-600 focus:bg-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleQuickAddTownship(loc)}
+                              className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold cursor-pointer"
+                            >
+                              +
+                            </button>
+                          </div>
                         </div>
                       </div>
 

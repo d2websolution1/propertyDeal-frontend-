@@ -332,7 +332,8 @@ export default function PostPropertyPage() {
     const matched = locationsData.find(
       (l) => l.city.toLowerCase() === city.trim().toLowerCase()
     );
-    return matched?.areas || ['Sector 62', 'Indirapuram', 'Vaishali', 'Gomti Nagar', 'Mansarovar', 'Malviya Nagar'];
+    const list = matched?.areas || ['Sector 62', 'Indirapuram', 'Vaishali', 'Gomti Nagar', 'Mansarovar', 'Malviya Nagar'];
+    return [...list].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
   }, [locationsData, city]);
 
   const currentCityTownships = useMemo(() => {
@@ -340,22 +341,22 @@ export default function PostPropertyPage() {
     const matched = locationsData.find(
       (l) => l.city.toLowerCase() === city.trim().toLowerCase()
     );
-    if (Array.isArray(matched?.townships) && matched.townships.length > 0) {
-      return matched.townships;
-    }
-    return CITY_TOWNSHIPS[city] || CITY_TOWNSHIPS['Jaipur'] || [
-      'Mahima Panorama',
-      'Mahima Florenza',
-      'Vatika Infotech City',
-      'Ashiana Town',
-      'Omaxe City',
-      'Manglam Grand City',
-      'UDB Greens',
-      'Unique Sapphire',
-      'Green Meadows',
-      'Siddhi Homes',
-      'Trimurty Ariana',
-    ];
+    const list = (Array.isArray(matched?.townships) && matched.townships.length > 0)
+      ? matched.townships
+      : (CITY_TOWNSHIPS[city] || CITY_TOWNSHIPS['Jaipur'] || [
+          'Mahima Panorama',
+          'Mahima Florenza',
+          'Vatika Infotech City',
+          'Ashiana Town',
+          'Omaxe City',
+          'Manglam Grand City',
+          'UDB Greens',
+          'Unique Sapphire',
+          'Green Meadows',
+          'Siddhi Homes',
+          'Trimurty Ariana',
+        ]);
+    return [...list].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
   }, [locationsData, city]);
 
   const currentCitySubAreas = useMemo(() => {
@@ -363,21 +364,21 @@ export default function PostPropertyPage() {
     const matched = locationsData.find(
       (l) => l.city.toLowerCase() === city.trim().toLowerCase()
     );
-    if (Array.isArray(matched?.subAreas) && matched.subAreas.length > 0) {
-      return matched.subAreas;
-    }
-    return [
-      'Block A',
-      'Block B',
-      'Block C',
-      'Phase 1',
-      'Phase 2',
-      'Extension',
-      'Main Road Facing',
-      'Near Metro Station',
-      'Sector 62',
-      'Sector 18 Pocket 2',
-    ];
+    const list = (Array.isArray(matched?.subAreas) && matched.subAreas.length > 0)
+      ? matched.subAreas
+      : [
+          'Block A',
+          'Block B',
+          'Block C',
+          'Phase 1',
+          'Phase 2',
+          'Extension',
+          'Main Road Facing',
+          'Near Metro Station',
+          'Sector 62',
+          'Sector 18 Pocket 2',
+        ];
+    return [...list].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
   }, [locationsData, city]);
 
   // 7. Photos

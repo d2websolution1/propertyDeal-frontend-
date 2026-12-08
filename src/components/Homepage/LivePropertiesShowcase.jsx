@@ -92,17 +92,35 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
   const [enquiryData, setEnquiryData] = useState({ name: '', phone: '', note: '' });
   const [favoriteIds, setFavoriteIds] = useState(new Set());
 
-  // ── ADVANCED SEARCH FILTER STATES (Matching Image 1 & Image 3) ──
+  // ── ADVANCED SEARCH FILTER STATES ──
   const [purpose, setPurpose] = useState(() =>
     parsePurpose(queryPurpose || queryListingType || (initialFilter !== 'all' ? initialFilter : ''))
   );
   const [city, setCity] = useState(queryCity || 'all');
   const [area, setArea] = useState(queryArea || '');
-  const [subAreas, setSubAreas] = useState([]); // multiselect
+  const [subAreas, setSubAreas] = useState([]); // multiselect (Sub Area)
+  const [townships, setTownships] = useState([]); // multiselect (Township - enabled after Sub Area)
   const [propertyType, setPropertyType] = useState(queryPropertyType || 'all');
+  const [bhk, setBhk] = useState(searchParams.get('bhk') || 'all');
+  const [furnishing, setFurnishing] = useState(searchParams.get('furnishing') || 'all');
   const [priceRange, setPriceRange] = useState('all');
   const [sortBy, setSortBy] = useState('default');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
+
+  const [filterConfig, setFilterConfig] = useState({
+    enableSubAreaFilter: true,
+    enableTownshipFilter: true,
+    enableBhkFilter: true,
+    enableFurnishingFilter: true,
+    sortAlphabetically: true,
+    bhkOptions: ['1 BHK', '2 BHK', '3 BHK', '4 BHK', '4+ BHK'],
+    furnishingOptions: ['Furnished', 'Non-furnished', 'Semi-furnished'],
+  });
+
+  const sortAlpha = (arr = []) =>
+    [...new Set(arr.map((s) => String(s).trim()).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+    );
 
   // Dynamic synchronization with URL search parameters & route initialFilter
   useEffect(() => {
@@ -149,12 +167,15 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
   const [areaSearchTerm, setAreaSearchTerm] = useState('');
   const [subAreaDropdownOpen, setSubAreaDropdownOpen] = useState(false);
   const [subAreaSearchTerm, setSubAreaSearchTerm] = useState('');
+  const [townshipDropdownOpen, setTownshipDropdownOpen] = useState(false);
+  const [townshipSearchTerm, setTownshipSearchTerm] = useState('');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   const areaDropdownRef = useRef(null);
   const subAreaDropdownRef = useRef(null);
+  const townshipDropdownRef = useRef(null);
 
-  // Dynamic Locations from Backend (Show ONLY cities configured in Admin Panel)
+  // Dynamic Locations & Admin Filter Config from Backend
   const [locationsData, setLocationsData] = useState([]);
   useEffect(() => {
     axios
@@ -165,12 +186,21 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
         }
       })
       .catch(() => {});
+
+    axios
+      .get(`${API_BASE_URL}/filters`)
+      .then((res) => {
+        if (res.data?.config) {
+          setFilterConfig(res.data.config);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const availableCities = useMemo(() => {
     const adminCities = locationsData.map((l) => l.city).filter(Boolean);
-    return Array.from(new Set(adminCities));
-  }, [locationsData]);
+    return filterConfig.sortAlphabetically !== false ? sortAlpha(adminCities) : Array.from(new Set(adminCities));
+  }, [locationsData, filterConfig.sortAlphabetically]);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -181,14 +211,18 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
       if (subAreaDropdownRef.current && !subAreaDropdownRef.current.contains(e.target)) {
         setSubAreaDropdownOpen(false);
       }
+      if (townshipDropdownRef.current && !townshipDropdownRef.current.contains(e.target)) {
+        setTownshipDropdownOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
   const isCitySelected = Boolean(city && city !== 'all');
+  const isSubAreaSelected = isCitySelected && subAreas.length > 0;
 
-  // Compute available areas for selected city (Only enabled when city is selected)
+  // Compute available areas for selected city (Sorted A -> Z)
   const availableAreas = useMemo(() => {
     if (!isCitySelected) return [];
 
@@ -199,7 +233,6 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
     if (matched && Array.isArray(matched.areas)) {
       matched.areas.forEach((a) => setOfAreas.add(a));
     }
-    // Also include from properties in this specific city
     properties.forEach((p) => {
       if (p.city && p.city.toLowerCase().trim() === city.toLowerCase().trim()) {
         if (p.locality) setOfAreas.add(p.locality);
@@ -207,14 +240,13 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
       }
     });
 
-    if (setOfAreas.size > 0) {
-      return Array.from(setOfAreas);
-    }
-    if (city.toLowerCase() === 'jaipur') {
-      return DEFAULT_JAIPUR_AREAS;
-    }
-    return ['Central Area', 'Main Market', 'Civil Lines', 'Model Town', 'Industrial Area', 'Green Park'];
-  }, [locationsData, city, properties, isCitySelected]);
+    const list = setOfAreas.size > 0
+      ? Array.from(setOfAreas)
+      : (city.toLowerCase() === 'jaipur'
+        ? DEFAULT_JAIPUR_AREAS
+        : ['Central Area', 'Main Market', 'Civil Lines', 'Model Town', 'Industrial Area', 'Green Park']);
+    return filterConfig.sortAlphabetically !== false ? sortAlpha(list) : list;
+  }, [locationsData, city, properties, isCitySelected, filterConfig.sortAlphabetically]);
 
   // Filtered areas inside dropdown search box
   const filteredAreasList = useMemo(() => {
@@ -224,7 +256,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
     );
   }, [availableAreas, areaSearchTerm]);
 
-  // Compute available subareas / townships for selected city
+  // Compute available SUB AREAS for selected city (Separated from Townships, Sorted A -> Z)
   const availableSubAreas = useMemo(() => {
     if (!isCitySelected) return [];
 
@@ -232,27 +264,20 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
       (l) => l.city.toLowerCase().trim() === city.toLowerCase().trim()
     );
     const extracted = new Set();
-    if (matched && Array.isArray(matched.townships)) {
-      matched.townships.forEach((t) => extracted.add(t));
-    }
     if (matched && Array.isArray(matched.subAreas)) {
       matched.subAreas.forEach((sa) => extracted.add(sa));
     }
-    // Also include from properties in this specific city
     properties.forEach((p) => {
       if (p.city && p.city.toLowerCase().trim() === city.toLowerCase().trim()) {
         if (Array.isArray(p.subAreas)) {
           p.subAreas.forEach((sa) => extracted.add(sa));
         }
-        if (p.projectName) extracted.add(p.projectName);
       }
     });
 
-    if (extracted.size > 0) {
-      return Array.from(extracted);
-    }
-    return DEFAULT_SUB_AREAS;
-  }, [locationsData, city, properties, isCitySelected]);
+    const list = extracted.size > 0 ? Array.from(extracted) : DEFAULT_SUB_AREAS;
+    return filterConfig.sortAlphabetically !== false ? sortAlpha(list) : list;
+  }, [locationsData, city, properties, isCitySelected, filterConfig.sortAlphabetically]);
 
   const filteredSubAreasList = useMemo(() => {
     if (!subAreaSearchTerm.trim()) return availableSubAreas;
@@ -260,6 +285,47 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
       s.toLowerCase().includes(subAreaSearchTerm.toLowerCase().trim())
     );
   }, [availableSubAreas, subAreaSearchTerm]);
+
+  // Compute available TOWNSHIPS (Enabled ONLY after Sub Area is selected, Sorted A -> Z)
+  const availableTownships = useMemo(() => {
+    if (!isSubAreaSelected) return [];
+
+    const matched = locationsData.find(
+      (l) => l.city.toLowerCase().trim() === city.toLowerCase().trim()
+    );
+    const extracted = new Set();
+    const mapping = matched?.subAreaTownships && typeof matched.subAreaTownships === 'object'
+      ? matched.subAreaTownships
+      : {};
+
+    let hasExplicitMappingForSelected = false;
+    subAreas.forEach((sa) => {
+      if (Array.isArray(mapping[sa]) && mapping[sa].length > 0) {
+        hasExplicitMappingForSelected = true;
+        mapping[sa].forEach((t) => extracted.add(t));
+      }
+    });
+
+    if (!hasExplicitMappingForSelected && matched && Array.isArray(matched.townships)) {
+      matched.townships.forEach((t) => extracted.add(t));
+    }
+
+    properties.forEach((p) => {
+      if (p.city && p.city.toLowerCase().trim() === city.toLowerCase().trim() && p.projectName) {
+        extracted.add(p.projectName);
+      }
+    });
+
+    const list = Array.from(extracted);
+    return filterConfig.sortAlphabetically !== false ? sortAlpha(list) : list;
+  }, [locationsData, city, subAreas, properties, isSubAreaSelected, filterConfig.sortAlphabetically]);
+
+  const filteredTownshipsList = useMemo(() => {
+    if (!townshipSearchTerm.trim()) return availableTownships;
+    return availableTownships.filter((t) =>
+      t.toLowerCase().includes(townshipSearchTerm.toLowerCase().trim())
+    );
+  }, [availableTownships, townshipSearchTerm]);
 
   // Load user favorites if logged in
   useEffect(() => {
@@ -335,14 +401,29 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
         url += `&area=${encodeURIComponent(area)}`;
       }
 
-      // Sub Area / Township Multiselect
+      // Sub Area Multiselect
       if (subAreas.length > 0) {
         url += `&subArea=${encodeURIComponent(subAreas.join(','))}`;
+      }
+
+      // Township Multiselect (Enabled after Sub Area)
+      if (townships.length > 0) {
+        url += `&township=${encodeURIComponent(townships.join(','))}`;
       }
 
       // Property Type
       if (propertyType && propertyType !== 'all') {
         url += `&propertyType=${encodeURIComponent(propertyType)}`;
+      }
+
+      // BHK Filter
+      if (bhk && bhk !== 'all') {
+        url += `&bhk=${encodeURIComponent(bhk)}`;
+      }
+
+      // Furnishing Filter
+      if (furnishing && furnishing !== 'all') {
+        url += `&furnishing=${encodeURIComponent(furnishing)}`;
       }
 
       // Budget Range
@@ -367,24 +448,40 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
 
   useEffect(() => {
     fetchProperties();
-  }, [purpose, city, area, subAreas, propertyType, priceRange]);
+  }, [purpose, city, area, subAreas, townships, propertyType, bhk, furnishing, priceRange]);
 
   const handleResetFilters = () => {
     setPurpose('all');
     setCity('all');
     setArea('');
     setSubAreas([]);
+    setTownships([]);
     setPropertyType('all');
+    setBhk('all');
+    setFurnishing('all');
     setPriceRange('all');
     setAreaSearchTerm('');
     setSubAreaSearchTerm('');
+    setTownshipSearchTerm('');
     navigate(location.pathname);
   };
 
-  // Toggle Sub Area selection for Multiselect
+  // Toggle Sub Area selection for Multiselect (clears townships if all sub areas removed)
   const handleToggleSubArea = (item) => {
-    setSubAreas((prev) =>
-      prev.includes(item) ? prev.filter((s) => s !== item) : [...prev, item]
+    setSubAreas((prev) => {
+      const next = prev.includes(item) ? prev.filter((s) => s !== item) : [...prev, item];
+      if (next.length === 0) {
+        setTownships([]);
+        setTownshipDropdownOpen(false);
+      }
+      return next;
+    });
+  };
+
+  // Toggle Township selection for Multiselect
+  const handleToggleTownship = (item) => {
+    setTownships((prev) =>
+      prev.includes(item) ? prev.filter((t) => t !== item) : [...prev, item]
     );
   };
 
@@ -481,7 +578,10 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
     (city && city !== 'all' ? 1 : 0) +
     (area ? 1 : 0) +
     subAreas.length +
+    townships.length +
     (propertyType !== 'all' ? 1 : 0) +
+    (bhk !== 'all' ? 1 : 0) +
+    (furnishing !== 'all' ? 1 : 0) +
     (priceRange !== 'all' ? 1 : 0);
 
   return (
@@ -546,8 +646,9 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                   onChange={(e) => setPurpose(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-[#142D4E] font-bold outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100 appearance-none cursor-pointer transition-all"
                 >
-                  <option value="sale">For Sale (Buy)</option>
+                  <option value="all">All Purposes</option>
                   <option value="rent">For Rent / Lease</option>
+                  <option value="sale">For Sale (Buy)</option>
                 </select>
                 <span className="absolute right-3.5 top-3.5 text-xs text-slate-400 pointer-events-none">
                   ▼
@@ -568,8 +669,10 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                     setCity(newCity);
                     setArea('');
                     setSubAreas([]);
+                    setTownships([]);
                     setAreaDropdownOpen(false);
                     setSubAreaDropdownOpen(false);
+                    setTownshipDropdownOpen(false);
                   }}
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-[#142D4E] font-bold outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100 appearance-none cursor-pointer transition-all"
                 >
@@ -686,118 +789,239 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
               )}
             </div>
 
-            {/* 4. Sub Area / Township (Multiselect) */}
-            <div className="relative" ref={subAreaDropdownRef}>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-black text-[#142D4E] uppercase tracking-wider">
-                  Sub Area / Township <span className="text-[11px] text-[#D62839] font-bold">(Multiselect)</span>
-                </label>
+            {/* 4. Sub Area (Independent Multiselect, Admin-controlled) */}
+            {filterConfig.enableSubAreaFilter !== false && (
+              <div className="relative" ref={subAreaDropdownRef}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-black text-[#142D4E] uppercase tracking-wider">
+                    Sub Area <span className="text-[11px] text-[#D62839] font-bold">(Multiselect)</span>
+                  </label>
+                  {subAreas.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubAreas([]);
+                        setTownships([]);
+                        setTownshipDropdownOpen(false);
+                      }}
+                      className="text-[11px] font-bold text-rose-600 hover:underline"
+                    >
+                      Clear ({subAreas.length})
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!isCitySelected}
+                  onClick={() => {
+                    if (isCitySelected) setSubAreaDropdownOpen(!subAreaDropdownOpen);
+                  }}
+                  className={`w-full px-4 py-3 rounded-xl border text-xs sm:text-sm text-left font-bold flex items-center justify-between transition-all ${
+                    !isCitySelected
+                      ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : 'border-slate-200 bg-slate-50/70 text-[#142D4E] cursor-pointer focus:outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100'
+                  }`}
+                >
+                  <span className="truncate">
+                    {!isCitySelected
+                      ? 'Select a city first'
+                      : subAreas.length === 0
+                      ? `Select Sub Areas in ${city}...`
+                      : `${subAreas.length} Sub Area${subAreas.length > 1 ? 's' : ''} Selected`}
+                  </span>
+                  <span className="text-xs text-slate-400">
+                    {subAreaDropdownOpen ? '▲' : '▼'}
+                  </span>
+                </button>
+
                 {subAreas.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSubAreas([])}
-                    className="text-[11px] font-bold text-rose-600 hover:underline"
-                  >
-                    Clear ({subAreas.length})
-                  </button>
+                  <div className="flex flex-wrap gap-1.5 pt-2">
+                    {subAreas.map((sa) => (
+                      <span
+                        key={sa}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#fff1f2] text-[#D62839] text-xs font-bold border border-rose-200"
+                      >
+                        <span>{sa}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSubArea(sa)}
+                          className="hover:text-black cursor-pointer text-xs"
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {subAreaDropdownOpen && (
+                  <div className="absolute top-full left-0 right-0 z-50 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 space-y-2 max-h-64 flex flex-col animate-hw-fade">
+                    <div className="relative">
+                      <input
+                        type="text"
+                        placeholder="Search sub area..."
+                        value={subAreaSearchTerm}
+                        onChange={(e) => setSubAreaSearchTerm(e.target.value)}
+                        className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-[#D62839] focus:bg-white"
+                        autoFocus
+                      />
+                      {subAreaSearchTerm && (
+                        <button
+                          type="button"
+                          onClick={() => setSubAreaSearchTerm('')}
+                          className="absolute right-2.5 top-2 text-xs text-slate-400"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="overflow-y-auto max-h-48 space-y-1 pr-1">
+                      {filteredSubAreasList.map((sa) => {
+                        const checked = subAreas.includes(sa);
+                        return (
+                          <label
+                            key={sa}
+                            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs cursor-pointer select-none transition-colors ${
+                              checked ? 'bg-[#fff1f2] text-[#D62839] font-bold' : 'text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => handleToggleSubArea(sa)}
+                              className="w-4 h-4 rounded text-[#D62839] accent-[#D62839]"
+                            />
+                            <span className="flex-1 truncate">{sa}</span>
+                          </label>
+                        );
+                      })}
+                      {filteredSubAreasList.length === 0 && (
+                        <p className="text-center text-xs text-slate-400 py-3">No matching sub areas</p>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
+            )}
 
-              <button
-                type="button"
-                disabled={!isCitySelected}
-                onClick={() => {
-                  if (isCitySelected) setSubAreaDropdownOpen(!subAreaDropdownOpen);
-                }}
-                className={`w-full px-4 py-3 rounded-xl border text-xs sm:text-sm text-left font-bold flex items-center justify-between transition-all ${
-                  !isCitySelected
-                    ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
-                    : 'border-slate-200 bg-slate-50/70 text-[#142D4E] cursor-pointer focus:outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100'
-                }`}
-              >
-                <span className="truncate">
-                  {!isCitySelected
-                    ? 'Select a city first'
-                    : subAreas.length === 0
-                    ? `Select Sub Areas in ${city}...`
-                    : `${subAreas.length} Sub Area${subAreas.length > 1 ? 's' : ''} Selected`}
-                </span>
-                <span className="text-xs text-slate-400">
-                  {subAreaDropdownOpen ? '▲' : '▼'}
-                </span>
-              </button>
-
-              {subAreas.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-2">
-                  {subAreas.map((sa) => (
-                    <span
-                      key={sa}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#fff1f2] text-[#D62839] text-xs font-bold border border-rose-200"
+            {/* 5. Township (Enabled ONLY after Sub Area is selected, Admin-controlled) */}
+            {filterConfig.enableTownshipFilter !== false && (
+              <div className="relative" ref={townshipDropdownRef}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-black text-[#142D4E] uppercase tracking-wider">
+                    Township <span className="text-[11px] text-[#D62839] font-bold">(Multiselect)</span>
+                  </label>
+                  {townships.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setTownships([])}
+                      className="text-[11px] font-bold text-rose-600 hover:underline"
                     >
-                      <span>{sa}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSubArea(sa)}
-                        className="hover:text-black cursor-pointer text-xs"
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  ))}
+                      Clear ({townships.length})
+                    </button>
+                  )}
                 </div>
-              )}
 
-              {subAreaDropdownOpen && (
-                <div className="absolute top-full left-0 right-0 z-50 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 space-y-2 max-h-64 flex flex-col animate-hw-fade">
-                  <div className="relative">
-                    <input
-                      type="text"
-                      placeholder="Search sub area / township..."
-                      value={subAreaSearchTerm}
-                      onChange={(e) => setSubAreaSearchTerm(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-[#D62839] focus:bg-white"
-                      autoFocus
-                    />
-                    {subAreaSearchTerm && (
-                      <button
-                        type="button"
-                        onClick={() => setSubAreaSearchTerm('')}
-                        className="absolute right-2.5 top-2 text-xs text-slate-400"
+                <button
+                  type="button"
+                  disabled={!isSubAreaSelected}
+                  onClick={() => {
+                    if (isSubAreaSelected) setTownshipDropdownOpen(!townshipDropdownOpen);
+                  }}
+                  className={`w-full px-4 py-3 rounded-xl border text-xs sm:text-sm text-left font-bold flex items-center justify-between transition-all ${
+                    !isSubAreaSelected
+                      ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : 'border-slate-200 bg-slate-50/70 text-[#142D4E] cursor-pointer focus:outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100'
+                  }`}
+                >
+                  <span className="truncate">
+                    {!isCitySelected
+                      ? 'Select a city first'
+                      : !isSubAreaSelected
+                      ? 'Select a sub area first'
+                      : townships.length === 0
+                      ? `Select Townships in ${city}...`
+                      : `${townships.length} Township${townships.length > 1 ? 's' : ''} Selected`}
+                  </span>
+                  <span className="text-xs text-slate-400">
+                    {townshipDropdownOpen ? '▲' : '▼'}
+                  </span>
+                </button>
+
+                {townships.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-2">
+                    {townships.map((t) => (
+                      <span
+                        key={t}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold border border-blue-200"
                       >
-                        ✕
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="overflow-y-auto max-h-48 space-y-1 pr-1">
-                    {filteredSubAreasList.map((sa) => {
-                      const checked = subAreas.includes(sa);
-                      return (
-                        <label
-                          key={sa}
-                          className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs cursor-pointer select-none transition-colors ${
-                            checked ? 'bg-[#fff1f2] text-[#D62839] font-bold' : 'text-slate-700 hover:bg-slate-100'
-                          }`}
+                        <span>{t}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleTownship(t)}
+                          className="hover:text-black cursor-pointer text-xs"
                         >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => handleToggleSubArea(sa)}
-                            className="w-4 h-4 rounded text-[#D62839] accent-[#D62839]"
-                          />
-                          <span className="flex-1 truncate">{sa}</span>
-                        </label>
-                      );
-                    })}
-                    {filteredSubAreasList.length === 0 && (
-                      <p className="text-center text-xs text-slate-400 py-3">No matching townships</p>
-                    )}
+                          ✕
+                        </button>
+                      </span>
+                    ))}
                   </div>
-                </div>
-              )}
-            </div>
+                )}
 
-            {/* 5. Property Category / Type */}
+                {townshipDropdownOpen && isSubAreaSelected && (
+                  <div className="absolute top-full left-0 right-0 z-50 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 space-y-2 max-h-64 flex flex-col animate-hw-fade">
+                    <div className="relative">
+                      <input
+                        type="text"
+                        placeholder="Search township / project..."
+                        value={townshipSearchTerm}
+                        onChange={(e) => setTownshipSearchTerm(e.target.value)}
+                        className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-[#D62839] focus:bg-white"
+                        autoFocus
+                      />
+                      {townshipSearchTerm && (
+                        <button
+                          type="button"
+                          onClick={() => setTownshipSearchTerm('')}
+                          className="absolute right-2.5 top-2 text-xs text-slate-400"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="overflow-y-auto max-h-48 space-y-1 pr-1">
+                      {filteredTownshipsList.map((t) => {
+                        const checked = townships.includes(t);
+                        return (
+                          <label
+                            key={t}
+                            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs cursor-pointer select-none transition-colors ${
+                              checked ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => handleToggleTownship(t)}
+                              className="w-4 h-4 rounded text-blue-600 accent-blue-600"
+                            />
+                            <span className="flex-1 truncate">{t}</span>
+                          </label>
+                        );
+                      })}
+                      {filteredTownshipsList.length === 0 && (
+                        <p className="text-center text-xs text-slate-400 py-3">No matching townships</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 6. Property Category / Type (Sorted A -> Z) */}
             <div>
               <label className="block text-xs font-black text-[#142D4E] uppercase tracking-wider mb-1.5">
                 Property Category / Type
@@ -809,12 +1033,18 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-[#142D4E] font-bold outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100 appearance-none cursor-pointer transition-all"
                 >
                   <option value="all">All Property Types</option>
-                  <option value="Flat">Flat / Apartment</option>
-                  <option value="House/villa">House / Villa</option>
-                  <option value="Plot">Plot / Land</option>
-                  <option value="office space">Commercial Office</option>
-                  <option value="Commercial space">Retail Shop / Space</option>
-                  <option value="Pg/hostel">PG / Hostel</option>
+                  {[
+                    { value: 'office space', label: 'Commercial Office' },
+                    { value: 'Flat', label: 'Flat / Apartment' },
+                    { value: 'House/villa', label: 'House / Villa' },
+                    { value: 'Pg/hostel', label: 'PG / Hostel' },
+                    { value: 'Plot', label: 'Plot / Land' },
+                    { value: 'Commercial space', label: 'Retail Shop / Space' },
+                  ]
+                    .sort((a, b) => a.label.localeCompare(b.label))
+                    .map((pt) => (
+                      <option key={pt.value} value={pt.value}>{pt.label}</option>
+                    ))}
                 </select>
                 <span className="absolute right-3.5 top-3.5 text-xs text-slate-400 pointer-events-none">
                   ▼
@@ -822,7 +1052,61 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
               </div>
             </div>
 
-            {/* 6. Budget / Price Range */}
+            {/* 7. BHK Filter (2 BHK, 3 BHK, etc. - Admin Controlled & Sorted A -> Z) */}
+            {filterConfig.enableBhkFilter !== false && (
+              <div>
+                <label className="block text-xs font-black text-[#142D4E] uppercase tracking-wider mb-1.5">
+                  BHK / Bedrooms
+                </label>
+                <div className="relative">
+                  <select
+                    value={bhk}
+                    onChange={(e) => setBhk(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-[#142D4E] font-bold outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100 appearance-none cursor-pointer transition-all"
+                  >
+                    <option value="all">All BHK</option>
+                    {(filterConfig.sortAlphabetically !== false
+                      ? sortAlpha(filterConfig.bhkOptions || ['1 BHK', '2 BHK', '3 BHK', '4 BHK', '4+ BHK'])
+                      : (filterConfig.bhkOptions || ['1 BHK', '2 BHK', '3 BHK', '4 BHK', '4+ BHK'])
+                    ).map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                  <span className="absolute right-3.5 top-3.5 text-xs text-slate-400 pointer-events-none">
+                    ▼
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* 8. Furnishing Filter (Furnished, Non-furnished, Semi-furnished - Admin Controlled & Sorted A -> Z) */}
+            {filterConfig.enableFurnishingFilter !== false && (
+              <div>
+                <label className="block text-xs font-black text-[#142D4E] uppercase tracking-wider mb-1.5">
+                  Furnishing Status
+                </label>
+                <div className="relative">
+                  <select
+                    value={furnishing}
+                    onChange={(e) => setFurnishing(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-[#142D4E] font-bold outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100 appearance-none cursor-pointer transition-all"
+                  >
+                    <option value="all">All Furnishing</option>
+                    {(filterConfig.sortAlphabetically !== false
+                      ? sortAlpha(filterConfig.furnishingOptions || ['Furnished', 'Non-furnished', 'Semi-furnished'])
+                      : (filterConfig.furnishingOptions || ['Furnished', 'Non-furnished', 'Semi-furnished'])
+                    ).map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                  <span className="absolute right-3.5 top-3.5 text-xs text-slate-400 pointer-events-none">
+                    ▼
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* 9. Budget / Price Range */}
             <div>
               <label className="block text-xs font-black text-[#142D4E] uppercase tracking-wider mb-1.5">
                 Budget / Price Range
