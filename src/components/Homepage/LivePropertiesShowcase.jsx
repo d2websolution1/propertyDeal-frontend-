@@ -220,7 +220,8 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
   }, []);
 
   const isCitySelected = Boolean(city && city !== 'all');
-  const isSubAreaSelected = isCitySelected && subAreas.length > 0;
+  const isAreaSelected = isCitySelected && Boolean(area && area !== 'all');
+  const isSubAreaSelected = isAreaSelected && subAreas.length > 0;
 
   // Compute available areas for selected city (Sorted A -> Z)
   const availableAreas = useMemo(() => {
@@ -256,9 +257,9 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
     );
   }, [availableAreas, areaSearchTerm]);
 
-  // Compute available SUB AREAS for selected city (Separated from Townships, Sorted A -> Z)
+  // Compute available SUB AREAS (Enabled ONLY after Area is selected, Sorted A -> Z)
   const availableSubAreas = useMemo(() => {
-    if (!isCitySelected) return [];
+    if (!isAreaSelected) return [];
 
     const matched = locationsData.find(
       (l) => l.city.toLowerCase().trim() === city.toLowerCase().trim()
@@ -277,7 +278,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
 
     const list = extracted.size > 0 ? Array.from(extracted) : DEFAULT_SUB_AREAS;
     return filterConfig.sortAlphabetically !== false ? sortAlpha(list) : list;
-  }, [locationsData, city, properties, isCitySelected, filterConfig.sortAlphabetically]);
+  }, [locationsData, city, properties, isAreaSelected, filterConfig.sortAlphabetically]);
 
   const filteredSubAreasList = useMemo(() => {
     if (!subAreaSearchTerm.trim()) return availableSubAreas;
@@ -464,6 +465,18 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
     setSubAreaSearchTerm('');
     setTownshipSearchTerm('');
     navigate(location.pathname);
+  };
+
+  // Select / clear Area cleanly (resets dependent Sub Area and Township filters when area changes)
+  const handleSelectArea = (nextArea) => {
+    if (nextArea !== area) {
+      setSubAreas([]);
+      setTownships([]);
+      setSubAreaDropdownOpen(false);
+      setTownshipDropdownOpen(false);
+    }
+    setArea(nextArea);
+    setAreaDropdownOpen(false);
   };
 
   // Toggle Sub Area selection for Multiselect (clears townships if all sub areas removed)
@@ -698,7 +711,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                 {area && (
                   <button
                     type="button"
-                    onClick={() => setArea('')}
+                    onClick={() => handleSelectArea('')}
                     className="text-[11px] font-bold text-rose-600 hover:underline"
                   >
                     Clear Area
@@ -726,7 +739,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                 </span>
               </button>
 
-              {areaDropdownOpen && (
+              {areaDropdownOpen && isCitySelected && (
                 <div className="absolute top-full left-0 right-0 z-50 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 space-y-2 max-h-64 flex flex-col animate-hw-fade">
                   <div className="relative">
                     <input
@@ -751,10 +764,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                   <div className="overflow-y-auto max-h-48 space-y-0.5 divide-y divide-slate-50 pr-1">
                     <button
                       type="button"
-                      onClick={() => {
-                        setArea('');
-                        setAreaDropdownOpen(false);
-                      }}
+                      onClick={() => handleSelectArea('')}
                       className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-between ${
                         !area ? 'bg-[#fff1f2] text-[#D62839]' : 'text-slate-700 hover:bg-slate-100'
                       }`}
@@ -767,10 +777,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                       <button
                         key={a}
                         type="button"
-                        onClick={() => {
-                          setArea(a);
-                          setAreaDropdownOpen(false);
-                        }}
+                        onClick={() => handleSelectArea(a)}
                         className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors flex items-center justify-between ${
                           area === a
                             ? 'bg-[#fff1f2] text-[#D62839] font-bold'
@@ -789,7 +796,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
               )}
             </div>
 
-            {/* 4. Sub Area (Independent Multiselect, Admin-controlled) */}
+            {/* 4. Sub Area (Enabled ONLY after Area is selected, Admin-controlled) */}
             {filterConfig.enableSubAreaFilter !== false && (
               <div className="relative" ref={subAreaDropdownRef}>
                 <div className="flex items-center justify-between mb-1.5">
@@ -813,12 +820,12 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
 
                 <button
                   type="button"
-                  disabled={!isCitySelected}
+                  disabled={!isAreaSelected}
                   onClick={() => {
-                    if (isCitySelected) setSubAreaDropdownOpen(!subAreaDropdownOpen);
+                    if (isAreaSelected) setSubAreaDropdownOpen(!subAreaDropdownOpen);
                   }}
                   className={`w-full px-4 py-3 rounded-xl border text-xs sm:text-sm text-left font-bold flex items-center justify-between transition-all ${
-                    !isCitySelected
+                    !isAreaSelected
                       ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
                       : 'border-slate-200 bg-slate-50/70 text-[#142D4E] cursor-pointer focus:outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100'
                   }`}
@@ -826,8 +833,10 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                   <span className="truncate">
                     {!isCitySelected
                       ? 'Select a city first'
+                      : !isAreaSelected
+                      ? 'Select an area first'
                       : subAreas.length === 0
-                      ? `Select Sub Areas in ${city}...`
+                      ? `Select Sub Areas in ${area}...`
                       : `${subAreas.length} Sub Area${subAreas.length > 1 ? 's' : ''} Selected`}
                   </span>
                   <span className="text-xs text-slate-400">
@@ -855,7 +864,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                   </div>
                 )}
 
-                {subAreaDropdownOpen && (
+                {subAreaDropdownOpen && isAreaSelected && (
                   <div className="absolute top-full left-0 right-0 z-50 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 space-y-2 max-h-64 flex flex-col animate-hw-fade">
                     <div className="relative">
                       <input
@@ -939,6 +948,8 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                   <span className="truncate">
                     {!isCitySelected
                       ? 'Select a city first'
+                      : !isAreaSelected
+                      ? 'Select an area first'
                       : !isSubAreaSelected
                       ? 'Select a sub area first'
                       : townships.length === 0
