@@ -6,7 +6,6 @@ import { useAuth } from '../../hooks/useAuth';
 import ClientAuthModal from '../../components/common/ClientAuthModal';
 import {
   STANDARDIZED_PLANS,
-  OWNER_PLANS,
   normalizeDbPlan,
   isUserPlanActive,
   getActivePlanPreset,
@@ -847,7 +846,7 @@ export default function PostPropertyPage() {
   if (successData) {
     const isApproved = successData.status === 'approved';
     const propCode = successData.uniqueCode || autoPropertyId;
-    const currentPlan = successData.selectedPlan || selectedPlan || OWNER_PLANS[0];
+    const currentPlan = successData.selectedPlan || selectedPlan || liveSubscriptionPlans[0] || STANDARDIZED_PLANS[0];
     const waText = encodeURIComponent(
       `Hello Admin, I have submitted property listing (ID: ${propCode}) on Property Adda and selected the ${currentPlan.name} (${currentPlan.price}). Please verify payment and approve my listing.`
     );
@@ -1115,8 +1114,6 @@ export default function PostPropertyPage() {
   const expiryDateStr = user?.planExpiresAt
     ? new Date(user.planExpiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
     : `${selectedPlan?.days || 30} Days from 1st listing`;
-
-  const rolePlans = user?.userType === 'Dealer / Agent' ? AGENT_PLANS : OWNER_PLANS;
 
   return (
     <div className="min-h-screen bg-[#f8fafc] py-8 px-4 sm:px-6 font-sans text-[#0f172a]">
