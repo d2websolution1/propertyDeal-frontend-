@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { PROPERTY_TYPE_OPTIONS } from '../../utils/propertyTypes';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://propertydeal-backend-w3yk.onrender.com/api';
 
@@ -223,29 +224,47 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
   const isAreaSelected = isCitySelected && Boolean(area && area !== 'all');
   const isSubAreaSelected = isAreaSelected && subAreas.length > 0;
 
-  // Compute available areas for selected city (Sorted A -> Z)
+  // Compute available areas for selected city strictly from Admin Areas (never polluted by Sub Areas / Townships)
   const availableAreas = useMemo(() => {
     if (!isCitySelected) return [];
 
     const matched = locationsData.find(
       (l) => l.city.toLowerCase().trim() === city.toLowerCase().trim()
     );
+    const subAreaLowerSet = new Set(
+      (Array.isArray(matched?.subAreas) ? matched.subAreas : []).map((s) => String(s).toLowerCase().trim())
+    );
+    const townshipLowerSet = new Set(
+      (Array.isArray(matched?.townships) ? matched.townships : []).map((t) => String(t).toLowerCase().trim())
+    );
+
     const setOfAreas = new Set();
-    if (matched && Array.isArray(matched.areas)) {
-      matched.areas.forEach((a) => setOfAreas.add(a));
+    if (matched && Array.isArray(matched.areas) && matched.areas.length > 0) {
+      matched.areas.forEach((a) => {
+        const clean = String(a).trim();
+        if (clean) setOfAreas.add(clean);
+      });
+    } else {
+      properties.forEach((p) => {
+        if (p.city && p.city.toLowerCase().trim() === city.toLowerCase().trim()) {
+          if (p.locality) setOfAreas.add(p.locality);
+          if (Array.isArray(p.areas)) p.areas.forEach((a) => setOfAreas.add(a));
+        }
+      });
     }
-    properties.forEach((p) => {
-      if (p.city && p.city.toLowerCase().trim() === city.toLowerCase().trim()) {
-        if (p.locality) setOfAreas.add(p.locality);
-        if (Array.isArray(p.areas)) p.areas.forEach((a) => setOfAreas.add(a));
-      }
+
+    const filteredAreas = Array.from(setOfAreas).filter((a) => {
+      const low = String(a).toLowerCase().trim();
+      return !subAreaLowerSet.has(low) && !townshipLowerSet.has(low);
     });
 
-    const list = setOfAreas.size > 0
-      ? Array.from(setOfAreas)
-      : (city.toLowerCase() === 'jaipur'
-        ? DEFAULT_JAIPUR_AREAS
-        : ['Central Area', 'Main Market', 'Civil Lines', 'Model Town', 'Industrial Area', 'Green Park']);
+    const list = filteredAreas.length > 0
+      ? filteredAreas
+      : (matched?.areas?.length > 0
+        ? matched.areas
+        : (city.toLowerCase() === 'jaipur'
+          ? DEFAULT_JAIPUR_AREAS
+          : ['Central Area', 'Main Market', 'Civil Lines', 'Model Town', 'Industrial Area', 'Green Park']));
     return filterConfig.sortAlphabetically !== false ? sortAlpha(list) : list;
   }, [locationsData, city, properties, isCitySelected, filterConfig.sortAlphabetically]);
 
@@ -272,10 +291,9 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
     const mappedForArea = Array.isArray(mapping[area]) ? mapping[area] : null;
     if (mappedForArea && mappedForArea.length > 0) {
       mappedForArea.forEach((sa) => extracted.add(sa));
+    } else if (matched && Array.isArray(matched.subAreas) && matched.subAreas.length > 0) {
+      matched.subAreas.forEach((sa) => extracted.add(sa));
     } else {
-      if (matched && Array.isArray(matched.subAreas)) {
-        matched.subAreas.forEach((sa) => extracted.add(sa));
-      }
       properties.forEach((p) => {
         if (p.city && p.city.toLowerCase().trim() === city.toLowerCase().trim()) {
           if (Array.isArray(p.subAreas)) {
@@ -316,15 +334,15 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
       }
     });
 
-    if (!hasExplicitMappingForSelected && matched && Array.isArray(matched.townships)) {
+    if (!hasExplicitMappingForSelected && matched && Array.isArray(matched.townships) && matched.townships.length > 0) {
       matched.townships.forEach((t) => extracted.add(t));
+    } else if (!hasExplicitMappingForSelected) {
+      properties.forEach((p) => {
+        if (p.city && p.city.toLowerCase().trim() === city.toLowerCase().trim() && p.projectName) {
+          extracted.add(p.projectName);
+        }
+      });
     }
-
-    properties.forEach((p) => {
-      if (p.city && p.city.toLowerCase().trim() === city.toLowerCase().trim() && p.projectName) {
-        extracted.add(p.projectName);
-      }
-    });
 
     const list = Array.from(extracted);
     return filterConfig.sortAlphabetically !== false ? sortAlpha(list) : list;
@@ -1069,18 +1087,9 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-[#142D4E] font-bold outline-none focus:border-[#D62839] focus:bg-white focus:ring-2 focus:ring-red-100 appearance-none cursor-pointer transition-all"
                 >
                   <option value="all">All Property Types</option>
-                  {[
-                    { value: 'office space', label: 'Commercial Office' },
-                    { value: 'Flat', label: 'Flat / Apartment' },
-                    { value: 'House/villa', label: 'House / Villa' },
-                    { value: 'Pg/hostel', label: 'PG / Hostel' },
-                    { value: 'Plot', label: 'Plot / Land' },
-                    { value: 'Commercial space', label: 'Retail Shop / Space' },
-                  ]
-                    .sort((a, b) => a.label.localeCompare(b.label))
-                    .map((pt) => (
-                      <option key={pt.value} value={pt.value}>{pt.label}</option>
-                    ))}
+                  {PROPERTY_TYPE_OPTIONS.map((pt) => (
+                    <option key={pt.value} value={pt.value}>{pt.label}</option>
+                  ))}
                 </select>
                 <span className="absolute right-3.5 top-3.5 text-xs text-slate-400 pointer-events-none">
                   ▼

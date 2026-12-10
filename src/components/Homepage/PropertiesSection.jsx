@@ -4,6 +4,7 @@ import { useNavigate, Link, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import sliderSaleImg from '../../assets/slider-sale-investment.jpg';
 import sliderRentalImg from '../../assets/slider-rental-home.jpg';
+import { PROPERTY_TYPE_OPTIONS } from '../../utils/propertyTypes';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://propertydeal-backend-w3yk.onrender.com/api";
 
@@ -720,23 +721,9 @@ const PropertiesSection = ({ category = 'buy', city = 'Mumbai' }) => {
                 className="w-full px-3 py-2.5 rounded-xl border border-[#cbd5e1] bg-[#F3F5F8] text-xs font-bold text-[#142D4E] outline-none focus:border-[#D62839] focus:bg-white transition-colors cursor-pointer"
               >
                 <option value="">All Types</option>
-                {[
-                  { value: 'Building', label: 'Building / Floor' },
-                  { value: 'Commercial space', label: 'Commercial Space' },
-                  { value: 'Farm house', label: 'Farm house' },
-                  { value: 'Flat', label: 'Flat / Apartment' },
-                  { value: 'House/villa', label: 'House / Villa' },
-                  { value: 'office space', label: 'Office Space' },
-                  { value: 'Other', label: 'Other' },
-                  { value: 'Pg/hostel', label: 'PG / Hostel' },
-                  { value: 'Plot', label: 'Plot / Land' },
-                  { value: 'room', label: 'Room' },
-                  { value: 'Studio Apartment', label: 'Studio Apartment' },
-                ]
-                  .sort((a, b) => a.label.localeCompare(b.label))
-                  .map((pt) => (
-                    <option key={pt.value} value={pt.value}>{pt.label}</option>
-                  ))}
+                {PROPERTY_TYPE_OPTIONS.map((pt) => (
+                  <option key={pt.value} value={pt.value}>{pt.label}</option>
+                ))}
               </select>
             </div>
 
