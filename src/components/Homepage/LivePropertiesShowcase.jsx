@@ -257,7 +257,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
     );
   }, [availableAreas, areaSearchTerm]);
 
-  // Compute available SUB AREAS (Enabled ONLY after Area is selected, Sorted A -> Z)
+  // Compute available SUB AREAS (Enabled ONLY after Area is selected, filtered by Admin areaSubAreas mapping if available, Sorted A -> Z)
   const availableSubAreas = useMemo(() => {
     if (!isAreaSelected) return [];
 
@@ -265,20 +265,29 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
       (l) => l.city.toLowerCase().trim() === city.toLowerCase().trim()
     );
     const extracted = new Set();
-    if (matched && Array.isArray(matched.subAreas)) {
-      matched.subAreas.forEach((sa) => extracted.add(sa));
-    }
-    properties.forEach((p) => {
-      if (p.city && p.city.toLowerCase().trim() === city.toLowerCase().trim()) {
-        if (Array.isArray(p.subAreas)) {
-          p.subAreas.forEach((sa) => extracted.add(sa));
-        }
+    const mapping = matched?.areaSubAreas && typeof matched.areaSubAreas === 'object'
+      ? matched.areaSubAreas
+      : {};
+
+    const mappedForArea = Array.isArray(mapping[area]) ? mapping[area] : null;
+    if (mappedForArea && mappedForArea.length > 0) {
+      mappedForArea.forEach((sa) => extracted.add(sa));
+    } else {
+      if (matched && Array.isArray(matched.subAreas)) {
+        matched.subAreas.forEach((sa) => extracted.add(sa));
       }
-    });
+      properties.forEach((p) => {
+        if (p.city && p.city.toLowerCase().trim() === city.toLowerCase().trim()) {
+          if (Array.isArray(p.subAreas)) {
+            p.subAreas.forEach((sa) => extracted.add(sa));
+          }
+        }
+      });
+    }
 
     const list = extracted.size > 0 ? Array.from(extracted) : DEFAULT_SUB_AREAS;
     return filterConfig.sortAlphabetically !== false ? sortAlpha(list) : list;
-  }, [locationsData, city, properties, isAreaSelected, filterConfig.sortAlphabetically]);
+  }, [locationsData, city, area, properties, isAreaSelected, filterConfig.sortAlphabetically]);
 
   const filteredSubAreasList = useMemo(() => {
     if (!subAreaSearchTerm.trim()) return availableSubAreas;
@@ -600,54 +609,70 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
   return (
     <section id="live-properties" data-section="properties-showcase" className="py-10 bg-[#f8fafc] border-t border-[#e2e8f0]">
       <div id="properties-showcase" className="max-w-[1360px] mx-auto px-4 sm:px-6">
-        {/* Breadcrumbs & Header */}
-        <div className="mb-8 text-center max-w-2xl mx-auto">
-          <div className="flex items-center justify-center gap-2 text-xs text-[#64748B] mb-1.5 font-semibold">
-            <Link to="/" className="hover:text-[#D62839]">Home</Link>
-            <span>/</span>
-            <span className="text-[#142D4E]">Properties</span>
-          </div>
-          <h1 className="text-2xl sm:text-4xl font-black text-[#142D4E] tracking-tight">
-            {title}
-          </h1>
-          <p className="text-xs sm:text-sm text-[#64748B] mt-1 font-medium">
-            Verified real estate listings with direct owner/builder connect & transparent pricing.
-          </p>
-        </div>
-
-        {/* ── ADVANCED SEARCH: CENTERED & ENLARGED (USER REQUIREMENT) ── */}
-        <div className="w-full max-w-[1240px] mx-auto mb-10 bg-white rounded-3xl border border-slate-200/90 shadow-xl p-5 sm:p-8 transition-all">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-6 border-b border-slate-100 gap-3">
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-2xl bg-red-50 text-[#D62839] flex items-center justify-center text-xl font-black border border-red-100 shadow-xs">
-                🔍
-              </span>
-              <div>
-                <h3 className="font-black text-lg sm:text-xl text-[#142D4E] uppercase tracking-wide">
-                  Advanced Search
-                </h3>
-                <p className="text-xs text-[#64748B]">
-                  Filter properties across India by purpose, city, area, township, category & budget
-                </p>
-              </div>
+        {/* Breadcrumbs & Header + Properly Aligned Mobile Filter Button */}
+        <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-xs text-[#64748B] mb-1 font-semibold">
+              <Link to="/" className="hover:text-[#D62839]">Home</Link>
+              <span>/</span>
+              <span className="text-[#142D4E]">Properties</span>
             </div>
+            <h1 className="text-2xl sm:text-3xl font-black text-[#142D4E] tracking-tight">
+              {title}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#64748B] mt-0.5 font-medium">
+              Verified real estate listings with direct owner/builder connect & transparent pricing.
+            </p>
+          </div>
 
-            {activeFiltersCount > 0 && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="self-start sm:self-auto text-xs font-bold text-[#D62839] hover:bg-red-50 px-3.5 py-1.5 rounded-xl border border-red-200 transition-colors cursor-pointer flex items-center gap-1.5"
-              >
-                <span>Reset All Filters</span>
-                <span className="w-4 h-4 rounded-full bg-[#D62839] text-white text-[10px] flex items-center justify-center font-bold">
+          {/* Mobile Filter / Advanced Search Toggle Button */}
+          <div className="w-full md:w-auto lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileFilterOpen(!mobileFilterOpen)}
+              className="w-full md:w-auto py-2.5 px-4 rounded-xl bg-[#142D4E] hover:bg-[#1d3b66] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+            >
+              <span>🔍 {mobileFilterOpen ? 'Hide Filters' : 'Filters / Advanced Search'}</span>
+              {activeFiltersCount > 0 && (
+                <span className="w-5 h-5 rounded-full bg-[#D62839] text-white text-[10px] font-black flex items-center justify-center">
                   {activeFiltersCount}
                 </span>
-              </button>
-            )}
+              )}
+            </button>
           </div>
+        </div>
 
-          {/* 6 Filter Dropdowns in a spacious 3-column grid on desktop, 2 on tablet, 1 on mobile */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        {/* ── MAIN 2-COLUMN LAYOUT (LEFT SIDEBAR FILTERS + RIGHT PROPERTIES SHOWCASE) ── */}
+        <div className="flex flex-col lg:flex-row items-start gap-7">
+          {/* ══════════════════════════════════════════════════════════════
+              LEFT SIDEBAR: ADVANCED SEARCH
+             ══════════════════════════════════════════════════════════════ */}
+          <aside
+            className={`w-full lg:w-80 flex-shrink-0 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4 ${
+              mobileFilterOpen ? 'block' : 'hidden lg:block'
+            }`}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <span className="text-base text-[#D62839]">🔍</span>
+                <h3 className="font-black text-sm text-[#142D4E] uppercase tracking-wide">
+                  Advanced Search
+                </h3>
+              </div>
+
+              {activeFiltersCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="text-[11px] font-bold text-[#D62839] hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  <span>Reset ({activeFiltersCount})</span>
+                </button>
+              )}
+            </div>
+
+            {/* Vertical Sidebar Filter Stack (Sequence: Purpose -> City -> Area -> Sub Area -> Township -> Type -> BHK -> Furnishing -> Budget) */}
+            <div className="space-y-4">
             {/* 1. Buy / Rent Dropdown (For Sale and For Rent only) */}
             <div>
               <label className="block text-xs font-black text-[#142D4E] uppercase tracking-wider mb-1.5">
@@ -1142,28 +1167,33 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
             </div>
           </div>
 
-          {/* Centered CTA Buttons */}
-          <div className="mt-7 pt-5 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-            <button
-              type="button"
-              onClick={fetchProperties}
-              className="w-full sm:w-auto py-3.5 px-10 rounded-2xl bg-[#D62839] hover:bg-[#b81d2c] text-white text-sm font-black shadow-lg hover:shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-98"
-            >
-              <span>🔍 Search Properties</span>
-            </button>
+            {/* Sidebar CTA Buttons */}
+            <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  fetchProperties();
+                  setMobileFilterOpen(false);
+                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#D62839] hover:bg-[#b81d2c] text-white text-xs font-black shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2"
+              >
+                <span>🔍 Search Properties</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="w-full sm:w-auto py-3.5 px-7 rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 hover:text-[#D62839] hover:bg-white text-sm font-bold transition-all cursor-pointer"
-            >
-              Clear All Filters
-            </button>
-          </div>
-        </div>
+              {activeFiltersCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="w-full py-2 px-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:text-[#D62839] hover:bg-white text-xs font-bold transition-all cursor-pointer"
+                >
+                  Clear All Filters
+                </button>
+              )}
+            </div>
+          </aside>
 
-        {/* ── FULL-WIDTH PROPERTIES SHOWCASE ── */}
-        <main className="w-full space-y-6">
+        {/* ── RIGHT COLUMN: PROPERTIES SHOWCASE ── */}
+        <main className="flex-1 min-w-0 w-full space-y-6">
             {/* Top Results Bar */}
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2 flex-wrap">
@@ -1394,6 +1424,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
               </div>
             )}
           </main>
+        </div>
 
         {/* ── ENQUIRY MODAL ── */}
         {selectedProperty && (

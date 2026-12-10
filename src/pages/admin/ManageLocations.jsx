@@ -34,6 +34,7 @@ const ManageLocations = () => {
   const [filterSuccessMsg, setFilterSuccessMsg] = useState("");
   const [filterOptionInputs, setFilterOptionInputs] = useState({ bhkOptions: "", furnishingOptions: "" });
   const [editingFilterItem, setEditingFilterItem] = useState(null); // { field, index, value }
+  const [linkAreaInput, setLinkAreaInput] = useState({});
   const [linkSubAreaInput, setLinkSubAreaInput] = useState({});
 
   // Add / Edit City Modal
@@ -438,9 +439,14 @@ const ManageLocations = () => {
   const handleRemoveArea = async (loc, areaToRemove) => {
     const id = loc.id || loc._id;
     const updatedAreas = (loc.areas || []).filter((a) => a !== areaToRemove);
+    const updatedAreaSubMap = { ...(loc.areaSubAreas || {}) };
+    delete updatedAreaSubMap[areaToRemove];
 
     try {
-      const res = await api.put(`/admin/locations/${id}`, { areas: updatedAreas });
+      const res = await api.put(`/admin/locations/${id}`, {
+        areas: updatedAreas,
+        areaSubAreas: updatedAreaSubMap,
+      });
       setLocations((prev) =>
         prev.map((l) => ((l.id || l._id) === id ? res.data : l))
       );
@@ -493,14 +499,18 @@ const ManageLocations = () => {
     }
   };
 
-  // Quick SubArea Handlers
+  // Quick SubArea Handlers (with optional Area linking)
   const handleQuickAddSubArea = async (loc) => {
     const id = loc.id || loc._id;
     const subAreaName = (newSubAreaInput[id] || "").trim();
     if (!subAreaName) return;
+    const targetArea = (linkAreaInput[id] || "").trim();
 
     try {
-      const res = await api.post(`/admin/locations/${id}/subareas`, { subArea: subAreaName });
+      const res = await api.post(`/admin/locations/${id}/subareas`, {
+        subArea: subAreaName,
+        ...(targetArea ? { area: targetArea } : {}),
+      });
       setLocations((prev) =>
         prev.map((l) => ((l.id || l._id) === id ? res.data : l))
       );
@@ -513,9 +523,21 @@ const ManageLocations = () => {
   const handleRemoveSubArea = async (loc, subAreaToRemove) => {
     const id = loc.id || loc._id;
     const updatedSubAreas = (loc.subAreas || []).filter((s) => s !== subAreaToRemove);
+    const updatedAreaSubMap = { ...(loc.areaSubAreas || {}) };
+    Object.keys(updatedAreaSubMap).forEach((areaKey) => {
+      if (Array.isArray(updatedAreaSubMap[areaKey])) {
+        updatedAreaSubMap[areaKey] = updatedAreaSubMap[areaKey].filter((s) => s !== subAreaToRemove);
+      }
+    });
+    const updatedSubTownshipMap = { ...(loc.subAreaTownships || {}) };
+    delete updatedSubTownshipMap[subAreaToRemove];
 
     try {
-      const res = await api.put(`/admin/locations/${id}`, { subAreas: updatedSubAreas });
+      const res = await api.put(`/admin/locations/${id}`, {
+        subAreas: updatedSubAreas,
+        areaSubAreas: updatedAreaSubMap,
+        subAreaTownships: updatedSubTownshipMap,
+      });
       setLocations((prev) =>
         prev.map((l) => ((l.id || l._id) === id ? res.data : l))
       );
@@ -777,9 +799,9 @@ const ManageLocations = () => {
               <span>•</span>
               <span>Areas: <strong className="text-[#005744]">{locations.reduce((acc, l) => acc + (l.areas?.length || 0), 0)}</strong></span>
               <span>•</span>
-              <span>Townships: <strong className="text-blue-600">{locations.reduce((acc, l) => acc + (l.townships?.length || 0), 0)}</strong></span>
-              <span>•</span>
               <span>Sub Areas: <strong className="text-amber-600">{locations.reduce((acc, l) => acc + (l.subAreas?.length || 0), 0)}</strong></span>
+              <span>•</span>
+              <span>Townships: <strong className="text-blue-600">{locations.reduce((acc, l) => acc + (l.townships?.length || 0), 0)}</strong></span>
             </div>
           </div>
 
@@ -893,10 +915,78 @@ const ManageLocations = () => {
                         </div>
                       </div>
 
-                      {/* 2. SECTION: TOWNSHIPS / APARTMENTS / PROJECTS */}
+                      {/* 3. SECTION: SUB AREAS / BLOCKS / SECTORS (Linked to Area) */}
                       <div className="mb-3">
+                        <div className="text-xs font-bold text-amber-800 mb-1.5 flex items-center justify-between">
+                          <span>🧱 3. Sub Areas / Blocks / Sectors ({subAreas.length}):</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto custom-scrollbar p-1.5 bg-amber-50/40 rounded-xl border border-amber-100">
+                          {subAreas.length === 0 ? (
+                            <span className="text-[10px] text-amber-500 italic">No sub-areas added.</span>
+                          ) : (
+                            subAreas.map((sName, idx) => (
+                              <span
+                                key={idx}
+                                className="bg-white text-amber-900 border border-amber-200 text-[10px] font-semibold px-2 py-0.5 rounded flex items-center gap-1"
+                              >
+                                <span>{sName}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveSubArea(loc, sName)}
+                                  className="text-amber-500 hover:text-red-500 font-bold text-[10px]"
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))
+                          )}
+                        </div>
+                        <div className="space-y-1.5 mt-1.5">
+                          {areas.length > 0 && (
+                            <select
+                              value={linkAreaInput[locId] || ""}
+                              onChange={(e) =>
+                                setLinkAreaInput({ ...linkAreaInput, [locId]: e.target.value })
+                              }
+                              className="w-full bg-amber-50/30 border border-amber-200 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-amber-900 outline-none focus:border-amber-600"
+                            >
+                              <option value="">All Areas (City-wide sub area)</option>
+                              {[...areas].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })).map((aName) => (
+                                <option key={aName} value={aName}>Link to Area: {aName}</option>
+                              ))}
+                            </select>
+                          )}
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              placeholder="Add sub-area/block..."
+                              value={newSubAreaInput[locId] || ""}
+                              onChange={(e) =>
+                                setNewSubAreaInput({ ...newSubAreaInput, [locId]: e.target.value })
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  handleQuickAddSubArea(loc);
+                                }
+                              }}
+                              className="flex-1 bg-amber-50/30 border border-amber-200 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-amber-600 focus:bg-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleQuickAddSubArea(loc)}
+                              className="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-xs font-bold cursor-pointer"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 4. SECTION: TOWNSHIPS / APARTMENTS / PROJECTS (Linked to Sub Area) */}
+                      <div>
                         <div className="text-xs font-bold text-blue-800 mb-1.5 flex items-center justify-between">
-                          <span>🏢 Townships / Projects ({townships.length}):</span>
+                          <span>🏢 4. Townships / Projects ({townships.length}):</span>
                         </div>
                         <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto custom-scrollbar p-1.5 bg-blue-50/40 rounded-xl border border-blue-100">
                           {townships.length === 0 ? (
@@ -958,58 +1048,6 @@ const ManageLocations = () => {
                               +
                             </button>
                           </div>
-                        </div>
-                      </div>
-
-                      {/* 3. SECTION: SUB AREAS / BLOCKS / SECTORS */}
-                      <div>
-                        <div className="text-xs font-bold text-amber-800 mb-1.5 flex items-center justify-between">
-                          <span>🧱 Sub Areas / Blocks / Sectors ({subAreas.length}):</span>
-                        </div>
-                        <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto custom-scrollbar p-1.5 bg-amber-50/40 rounded-xl border border-amber-100">
-                          {subAreas.length === 0 ? (
-                            <span className="text-[10px] text-amber-500 italic">No sub-areas added.</span>
-                          ) : (
-                            subAreas.map((sName, idx) => (
-                              <span
-                                key={idx}
-                                className="bg-white text-amber-900 border border-amber-200 text-[10px] font-semibold px-2 py-0.5 rounded flex items-center gap-1"
-                              >
-                                <span>{sName}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveSubArea(loc, sName)}
-                                  className="text-amber-500 hover:text-red-500 font-bold text-[10px]"
-                                >
-                                  ×
-                                </button>
-                              </span>
-                            ))
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5 mt-1.5">
-                          <input
-                            type="text"
-                            placeholder="Add sub-area/block..."
-                            value={newSubAreaInput[locId] || ""}
-                            onChange={(e) =>
-                              setNewSubAreaInput({ ...newSubAreaInput, [locId]: e.target.value })
-                            }
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                handleQuickAddSubArea(loc);
-                              }
-                            }}
-                            className="flex-1 bg-amber-50/30 border border-amber-200 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-amber-600 focus:bg-white"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleQuickAddSubArea(loc)}
-                            className="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-xs font-bold cursor-pointer"
-                          >
-                            +
-                          </button>
                         </div>
                       </div>
                     </div>
@@ -1111,19 +1149,6 @@ const ManageLocations = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-blue-800 mb-1">
-                  Townships / Apartments / Projects (comma separated)
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="e.g. Mahima Panorama, Vatika Infotech, Ashiana Town, Omaxe City"
-                  value={formData.townships}
-                  onChange={(e) => setFormData({ ...formData, townships: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-blue-200 text-xs sm:text-sm outline-none focus:border-blue-600 resize-none bg-blue-50/20"
-                ></textarea>
-              </div>
-
-              <div>
                 <label className="block text-xs font-bold text-amber-800 mb-1">
                   Sub Areas / Blocks / Sectors (comma separated)
                 </label>
@@ -1133,6 +1158,19 @@ const ManageLocations = () => {
                   value={formData.subAreas}
                   onChange={(e) => setFormData({ ...formData, subAreas: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-amber-200 text-xs sm:text-sm outline-none focus:border-amber-600 resize-none bg-amber-50/20"
+                ></textarea>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-blue-800 mb-1">
+                  Townships / Apartments / Projects (comma separated)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Mahima Panorama, Vatika Infotech, Ashiana Town, Omaxe City"
+                  value={formData.townships}
+                  onChange={(e) => setFormData({ ...formData, townships: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-blue-200 text-xs sm:text-sm outline-none focus:border-blue-600 resize-none bg-blue-50/20"
                 ></textarea>
               </div>
 

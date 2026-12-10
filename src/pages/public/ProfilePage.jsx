@@ -50,13 +50,21 @@ export default function ProfilePage() {
   const photoInputRef = useRef(null);
   const logoInputRef = useRef(null);
 
+  // Strip leading country code (+91 / 91 / 0) cleanly for 10-digit display & validation
+  const extractTenDigitPhone = (raw = '') => {
+    const digits = String(raw || '').replace(/\D/g, '');
+    if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+    if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+    return digits;
+  };
+
   // Pre-fill fields from current user
   useEffect(() => {
     if (user) {
       setAvatar(user.avatar || '');
       setFirstName(user.firstName || user.name?.split(' ')[0] || '');
       setLastName(user.lastName || user.name?.split(' ').slice(1).join(' ') || '');
-      setMobile(user.phone || '');
+      setMobile(extractTenDigitPhone(user.phone || ''));
       setAge(user.age ? String(user.age) : '');
       setGender(user.gender || '');
       setUserType(user.userType === 'Dealer / Agent' ? 'Dealer / Agent' : 'Owner');
@@ -219,8 +227,9 @@ export default function ProfilePage() {
       return;
     }
 
-    const cleanMobile = mobile.replace(/\D/g, '');
-    if (!cleanMobile || cleanMobile.length !== 10) {
+    // Phone number is locked/read-only from signup; normalize any +91 prefix cleanly
+    const cleanMobile = extractTenDigitPhone(mobile);
+    if (mobile && cleanMobile.length > 0 && cleanMobile.length < 10) {
       setError('Enter a valid 10-digit mobile number');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -240,7 +249,6 @@ export default function ProfilePage() {
       await updateProfile({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        userType,
         avatar: safeAvatar,
         companyLogo: safeLogo,
         companyName: companyName.trim(),
@@ -409,10 +417,15 @@ export default function ProfilePage() {
               </p>
             </div>
 
-            {/* 5. "I am a *" selection (Owner / Dealer / Agent) */}
+            {/* 5. "I am a *" display (View-only / Locked — cannot be changed by user) */}
             <div>
-              <label className="block text-xs font-semibold text-[#0f172a] mb-2">
-                I am a <span className="text-[#dc2626]">*</span>
+              <label className="block text-xs font-semibold text-[#0f172a] mb-2 flex items-center justify-between">
+                <span>
+                  I am a <span className="text-[#dc2626]">*</span>
+                </span>
+                <span className="text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 font-medium">
+                  🔒 Account type cannot be changed
+                </span>
               </label>
               <div className="flex flex-wrap gap-2.5">
                 {['Owner', 'Dealer / Agent'].map((role) => {
@@ -421,11 +434,11 @@ export default function ProfilePage() {
                     <button
                       key={role}
                       type="button"
-                      onClick={() => setUserType(role)}
-                      className={`px-5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                      disabled
+                      className={`px-5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-not-allowed ${
                         isSelected
                           ? 'bg-[#005744] text-white shadow-sm ring-1 ring-[#005744]'
-                          : 'bg-white border border-[#cbd5e1] text-[#334155] hover:border-[#94a3b8]'
+                          : 'bg-slate-100 border border-[#cbd5e1] text-[#94a3b8] opacity-60'
                       }`}
                     >
                       {role}

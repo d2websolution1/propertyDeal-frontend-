@@ -336,50 +336,82 @@ export default function PostPropertyPage() {
     return [...list].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
   }, [locationsData, city]);
 
-  const currentCityTownships = useMemo(() => {
-    if (!city) return [];
-    const matched = locationsData.find(
-      (l) => l.city.toLowerCase() === city.trim().toLowerCase()
-    );
-    const list = (Array.isArray(matched?.townships) && matched.townships.length > 0)
-      ? matched.townships
-      : (CITY_TOWNSHIPS[city] || CITY_TOWNSHIPS['Jaipur'] || [
-          'Mahima Panorama',
-          'Mahima Florenza',
-          'Vatika Infotech City',
-          'Ashiana Town',
-          'Omaxe City',
-          'Manglam Grand City',
-          'UDB Greens',
-          'Unique Sapphire',
-          'Green Meadows',
-          'Siddhi Homes',
-          'Trimurty Ariana',
-        ]);
-    return [...list].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-  }, [locationsData, city]);
-
   const currentCitySubAreas = useMemo(() => {
-    if (!city) return [];
+    if (!city || selectedAreas.length === 0) return [];
     const matched = locationsData.find(
       (l) => l.city.toLowerCase() === city.trim().toLowerCase()
     );
-    const list = (Array.isArray(matched?.subAreas) && matched.subAreas.length > 0)
-      ? matched.subAreas
-      : [
-          'Block A',
-          'Block B',
-          'Block C',
-          'Phase 1',
-          'Phase 2',
-          'Extension',
-          'Main Road Facing',
-          'Near Metro Station',
-          'Sector 62',
-          'Sector 18 Pocket 2',
-        ];
+    const mapping = matched?.areaSubAreas && typeof matched.areaSubAreas === 'object'
+      ? matched.areaSubAreas
+      : {};
+    const mappedSet = new Set();
+    let hasExplicitMapping = false;
+    selectedAreas.forEach((areaName) => {
+      if (Array.isArray(mapping[areaName]) && mapping[areaName].length > 0) {
+        hasExplicitMapping = true;
+        mapping[areaName].forEach((sa) => mappedSet.add(sa));
+      }
+    });
+
+    const list = hasExplicitMapping
+      ? Array.from(mappedSet)
+      : (Array.isArray(matched?.subAreas) && matched.subAreas.length > 0
+          ? matched.subAreas
+          : [
+              'Block A',
+              'Block B',
+              'Block C',
+              'Phase 1',
+              'Phase 2',
+              'Extension',
+              'Main Road Facing',
+              'Near Metro Station',
+              'Sector 62',
+              'Sector 18 Pocket 2',
+            ]);
     return [...list].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-  }, [locationsData, city]);
+  }, [locationsData, city, selectedAreas]);
+
+  const currentCityTownships = useMemo(() => {
+    const selectedSubAreaList = subAreas
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!city || selectedAreas.length === 0 || selectedSubAreaList.length === 0) return [];
+    const matched = locationsData.find(
+      (l) => l.city.toLowerCase() === city.trim().toLowerCase()
+    );
+    const mapping = matched?.subAreaTownships && typeof matched.subAreaTownships === 'object'
+      ? matched.subAreaTownships
+      : {};
+    const mappedSet = new Set();
+    let hasExplicitMapping = false;
+    selectedSubAreaList.forEach((sa) => {
+      if (Array.isArray(mapping[sa]) && mapping[sa].length > 0) {
+        hasExplicitMapping = true;
+        mapping[sa].forEach((t) => mappedSet.add(t));
+      }
+    });
+
+    const list = hasExplicitMapping
+      ? Array.from(mappedSet)
+      : (Array.isArray(matched?.townships) && matched.townships.length > 0
+          ? matched.townships
+          : (CITY_TOWNSHIPS[city] || CITY_TOWNSHIPS['Jaipur'] || [
+              'Mahima Panorama',
+              'Mahima Florenza',
+              'Vatika Infotech City',
+              'Ashiana Town',
+              'Omaxe City',
+              'Manglam Grand City',
+              'UDB Greens',
+              'Unique Sapphire',
+              'Green Meadows',
+              'Siddhi Homes',
+              'Trimurty Ariana',
+            ]));
+    return [...list].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+  }, [locationsData, city, selectedAreas, subAreas]);
 
   // 7. Photos
   const [selectedCategory, setSelectedCategory] = useState('Exterior view');
@@ -627,9 +659,14 @@ export default function PostPropertyPage() {
   };
 
   const toggleArea = (areaName) => {
-    setSelectedAreas((prev) =>
-      prev.includes(areaName) ? prev.filter((a) => a !== areaName) : [...prev, areaName]
-    );
+    setSelectedAreas((prev) => {
+      const next = prev.includes(areaName) ? prev.filter((a) => a !== areaName) : [...prev, areaName];
+      if (next.length === 0) {
+        setSubAreas('');
+        setProjectName('');
+      }
+      return next;
+    });
   };
 
   // Submit Handler
@@ -1758,41 +1795,132 @@ export default function PostPropertyPage() {
               <h2 className="text-base font-bold text-[#0f172a]">Location & Address</h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* City Dropdown */}
+            {/* 1. City Dropdown */}
+            <div>
+              <label className="block text-xs font-bold text-[#334155] mb-1.5">
+                1. City (Select from dropdown) <span className="text-rose-500">*</span>
+              </label>
+              <select
+                value={city}
+                onChange={(e) => {
+                  const selCity = e.target.value;
+                  setCity(selCity);
+                  setSelectedAreas([]);
+                  setSubAreas('');
+                  setProjectName('');
+                  const matchedLoc = locationsData.find((l) => l.city === selCity);
+                  if (matchedLoc?.state) {
+                    setState(matchedLoc.state);
+                  } else if (CITY_STATE_MAP[selCity.toLowerCase()]) {
+                    setState(CITY_STATE_MAP[selCity.toLowerCase()]);
+                  }
+                }}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#cbd5e1] text-xs font-bold outline-none focus:border-[#2563eb]"
+              >
+                <option value="">-- Select City --</option>
+                {locationsData.map((l) => (
+                  <option key={l.id || l._id || l.city} value={l.city}>
+                    {l.city}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 2. Area Multi-select */}
+            <div>
+              <label className="block text-xs font-bold text-[#334155] mb-1.5">
+                2. Area (Select from available areas in {city || 'City'})
+              </label>
+              {!city ? (
+                <div className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-xs text-slate-400 font-semibold">
+                  Select a City first
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {currentCityAreas.map((areaName) => {
+                    const isChecked = selectedAreas.includes(areaName);
+                    return (
+                      <button
+                        key={areaName}
+                        type="button"
+                        onClick={() => toggleArea(areaName)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          isChecked
+                            ? 'bg-[#2563eb] text-white shadow-xs'
+                            : 'bg-slate-50 border border-slate-300 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        {isChecked ? '✓ ' : '+ '}{areaName}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* 3. Sub Area (Linked to Area) & 4. Township / Project (Linked to Sub Area) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1.5">
-                  City (Select from dropdown) <span className="text-rose-500">*</span>
+                <label className="block text-xs font-bold text-[#334155] mb-1">
+                  3. Sub Area / Block / Sector
                 </label>
                 <select
-                  value={city}
+                  value=""
+                  disabled={selectedAreas.length === 0}
                   onChange={(e) => {
-                    const selCity = e.target.value;
-                    setCity(selCity);
-                    const matchedLoc = locationsData.find((l) => l.city === selCity);
-                    if (matchedLoc?.state) {
-                      setState(matchedLoc.state);
-                    } else if (CITY_STATE_MAP[selCity.toLowerCase()]) {
-                      setState(CITY_STATE_MAP[selCity.toLowerCase()]);
-                    }
+                    const picked = e.target.value;
+                    if (!picked) return;
+                    setSubAreas((prev) => {
+                      const existing = prev.split(',').map((s) => s.trim()).filter(Boolean);
+                      if (existing.includes(picked)) return prev;
+                      return existing.length > 0 ? `${prev}, ${picked}` : picked;
+                    });
                   }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#cbd5e1] text-xs font-bold outline-none focus:border-[#2563eb]"
+                  className={`w-full px-3.5 py-2 rounded-xl border text-xs font-semibold mb-1.5 outline-none ${
+                    selectedAreas.length === 0
+                      ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : 'border-blue-200 bg-blue-50/50 text-[#142D4E] cursor-pointer focus:border-[#2563eb]'
+                  }`}
                 >
-                  <option value="">-- Select City --</option>
-                  {locationsData.map((l) => (
-                    <option key={l.id || l._id || l.city} value={l.city}>
-                      {l.city}
+                  <option value="">
+                    {selectedAreas.length === 0
+                      ? '-- Select an Area first --'
+                      : '-- Choose Sub Area / Block --'}
+                  </option>
+                  {currentCitySubAreas.map((sName) => (
+                    <option key={sName} value={sName}>
+                      {sName}
                     </option>
                   ))}
                 </select>
+                <input
+                  type="text"
+                  disabled={selectedAreas.length === 0}
+                  value={subAreas}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSubAreas(val);
+                    if (!val.trim()) setProjectName('');
+                  }}
+                  placeholder={
+                    selectedAreas.length === 0
+                      ? 'Select an Area first to enter Sub Area'
+                      : 'e.g. Block C, Sector 18 Pocket 2, Metro Gate 3'
+                  }
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none ${
+                    selectedAreas.length === 0
+                      ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : 'border-[#cbd5e1] focus:border-[#2563eb]'
+                  }`}
+                />
               </div>
 
-              {/* Township / Apartment / Project Name with City-specific Dropdown */}
               <div>
                 <label className="block text-xs font-bold text-[#334155] mb-1">
-                  Township / Apartment / Project Name
+                  4. Township / Apartment / Project Name
                 </label>
                 <select
+                  disabled={selectedAreas.length === 0 || !subAreas.trim()}
                   value={currentCityTownships.includes(projectName) ? projectName : (projectName ? 'Other' : '')}
                   onChange={(e) => {
                     if (e.target.value === 'Other') {
@@ -1801,9 +1929,19 @@ export default function PostPropertyPage() {
                       setProjectName(e.target.value);
                     }
                   }}
-                  className="w-full px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50/50 text-xs font-semibold text-[#142D4E] mb-1.5 cursor-pointer outline-none focus:border-[#2563eb]"
+                  className={`w-full px-3.5 py-2 rounded-xl border text-xs font-semibold mb-1.5 outline-none ${
+                    selectedAreas.length === 0 || !subAreas.trim()
+                      ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : 'border-blue-200 bg-blue-50/50 text-[#142D4E] cursor-pointer focus:border-[#2563eb]'
+                  }`}
                 >
-                  <option value="">-- Choose Township / Project ({city || 'City'}) --</option>
+                  <option value="">
+                    {selectedAreas.length === 0
+                      ? '-- Select Area & Sub Area first --'
+                      : !subAreas.trim()
+                      ? '-- Select Sub Area first --'
+                      : `-- Choose Township / Project (${city || 'City'}) --`}
+                  </option>
                   {currentCityTownships.map((tName) => (
                     <option key={tName} value={tName}>
                       {tName}
@@ -1813,97 +1951,50 @@ export default function PostPropertyPage() {
                 </select>
                 <input
                   type="text"
+                  disabled={selectedAreas.length === 0 || !subAreas.trim()}
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
-                  placeholder="Or type township / project manually (e.g. Mahima Panorama, Gaur City...)"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#cbd5e1] text-xs outline-none focus:border-[#2563eb]"
+                  placeholder={
+                    selectedAreas.length === 0 || !subAreas.trim()
+                      ? 'Select Sub Area first to choose/type Township'
+                      : 'Or type township / project manually (e.g. Mahima Panorama, Gaur City...)'
+                  }
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none ${
+                    selectedAreas.length === 0 || !subAreas.trim()
+                      ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : 'border-[#cbd5e1] focus:border-[#2563eb]'
+                  }`}
                 />
               </div>
             </div>
 
-            {/* Area Multi-select */}
+            {/* 5. Property Approved / Recognised By (Optional) */}
             <div>
-              <label className="block text-xs font-bold text-[#334155] mb-1.5">
-                Area (Select from available areas in {city || 'City'})
+              <label className="block text-xs font-bold text-[#334155] mb-1">
+                Property Approved / Recognised By (Optional)
               </label>
-              <div className="flex flex-wrap gap-2">
-                {currentCityAreas.map((areaName) => {
-                  const isChecked = selectedAreas.includes(areaName);
-                  return (
-                    <button
-                      key={areaName}
-                      type="button"
-                      onClick={() => toggleArea(areaName)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        isChecked
-                          ? 'bg-[#2563eb] text-white shadow-xs'
-                          : 'bg-slate-50 border border-slate-300 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      {isChecked ? '✓ ' : '+ '}{areaName}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Sub area & Address with Dropdown */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1">
-                  Sub Area / Block / Sector
-                </label>
-                <select
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      setSubAreas((prev) => (prev ? `${prev}, ${e.target.value}` : e.target.value));
-                    }
-                  }}
-                  className="w-full px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50/50 text-xs font-semibold text-[#142D4E] mb-1.5 cursor-pointer outline-none focus:border-[#2563eb]"
-                >
-                  <option value="">-- Choose Sub Area / Block from Dropdown --</option>
-                  {currentCitySubAreas.map((sName) => (
-                    <option key={sName} value={sName}>
-                      {sName}
-                    </option>
-                  ))}
-                </select>
+              <select
+                value={approvedAuthority}
+                onChange={(e) => setApprovedAuthority(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#cbd5e1] bg-white text-xs font-semibold text-[#0f172a] outline-none focus:border-[#2563eb]"
+              >
+                <option value="">None / Not Applicable (Optional)</option>
+                {authoritiesList.map((auth) => (
+                  <option key={auth} value={auth}>
+                    {auth}
+                  </option>
+                ))}
+                <option value="Other">Other (Type Manually)</option>
+              </select>
+              {approvedAuthority === 'Other' && (
                 <input
                   type="text"
-                  value={subAreas}
-                  onChange={(e) => setSubAreas(e.target.value)}
-                  placeholder="e.g. Block C, Sector 18 Pocket 2, Metro Gate 3"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#cbd5e1] text-xs outline-none focus:border-[#2563eb]"
+                  value={customAuthority}
+                  onChange={(e) => setCustomAuthority(e.target.value)}
+                  placeholder="Type authority name manually (e.g. HUDA, Collector, Gram Panchayat)"
+                  className="mt-2 w-full px-3.5 py-2.5 rounded-xl border border-[#cbd5e1] text-xs outline-none focus:border-[#2563eb]"
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1">
-                  Property Approved / Recognised By (Optional)
-                </label>
-                <select
-                  value={approvedAuthority}
-                  onChange={(e) => setApprovedAuthority(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#cbd5e1] bg-white text-xs font-semibold text-[#0f172a] outline-none focus:border-[#2563eb]"
-                >
-                  <option value="">None / Not Applicable (Optional)</option>
-                  {authoritiesList.map((auth) => (
-                    <option key={auth} value={auth}>
-                      {auth}
-                    </option>
-                  ))}
-                  <option value="Other">Other (Type Manually)</option>
-                </select>
-                {approvedAuthority === 'Other' && (
-                  <input
-                    type="text"
-                    value={customAuthority}
-                    onChange={(e) => setCustomAuthority(e.target.value)}
-                    placeholder="Type authority name manually (e.g. HUDA, Collector, Gram Panchayat)"
-                    className="mt-2 w-full px-3.5 py-2.5 rounded-xl border border-[#cbd5e1] text-xs outline-none focus:border-[#2563eb]"
-                  />
-                )}
-              </div>
+              )}
             </div>
 
             <div>
