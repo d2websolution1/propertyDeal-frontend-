@@ -591,26 +591,11 @@ const ManageProperties = () => {
                         </p>
                       )}
 
-                      {/* Selected Listing Plan Box (Top 3 Standardized Plans Only) */}
+                      {/* Selected Listing Plan Box (Live DB-synced Plan) */}
                       {(() => {
-                        const rawPlan = (owner.activePlan || property.selectedPlan?.name || "").trim();
-                        const lower = rawPlan.toLowerCase();
-                        const isPro = lower.includes("999") || lower.includes("pro plan") || lower.includes("270") || lower.includes("9 month");
-                        const isGold = !isPro && (lower.includes("499") || lower.includes("gold") || lower.includes("3 month") || lower === "gold plan (90 days)");
-
-                        let planTitle = "Free Starter (30 Days)";
-                        let planPrice = "₹0";
-                        let validityDays = 30;
-
-                        if (isPro) {
-                          planTitle = "Pro Plan (270 Days)";
-                          planPrice = "₹999";
-                          validityDays = 270;
-                        } else if (isGold) {
-                          planTitle = "Gold Plan (90 Days)";
-                          planPrice = "₹499";
-                          validityDays = 90;
-                        }
+                        const planTitle = (property.selectedPlan?.name || owner.activePlan || "Free Starter (30 Days)").trim();
+                        const planPrice = property.selectedPlan?.price || "₹0";
+                        const validityDays = property.selectedPlan?.days || 30;
 
                         return (
                           <div className="mt-2 p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-xs">

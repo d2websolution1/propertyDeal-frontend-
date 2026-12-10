@@ -73,6 +73,7 @@ const DEFAULT_PLANS = [
 const ManageSubscriptions = () => {
   const [subscriptions, setSubscriptions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({
     name: "",
@@ -80,6 +81,7 @@ const ManageSubscriptions = () => {
     targetAudience: "All",
     price: "",
     billingCycle: "monthly",
+    validityDays: 30,
     features: "",
     listingLimit: 5,
     featuredLimit: 1,
@@ -91,10 +93,12 @@ const ManageSubscriptions = () => {
     setLoading(true);
     try {
       const res = await api.get("/admin/subscriptions/plans");
-      if (Array.isArray(res.data) && res.data.length > 0) {
+      if (Array.isArray(res.data)) {
         setSubscriptions(res.data);
+      } else if (Array.isArray(res.data?.plans)) {
+        setSubscriptions(res.data.plans);
       } else {
-        setSubscriptions(DEFAULT_PLANS);
+        setSubscriptions([]);
       }
     } catch (err) {
       console.error("Error fetching subscriptions:", err);
@@ -115,6 +119,7 @@ const ManageSubscriptions = () => {
       targetAudience: "All",
       price: "",
       billingCycle: "monthly",
+      validityDays: 30,
       features: "",
       listingLimit: 5,
       featuredLimit: 1,
@@ -126,14 +131,15 @@ const ManageSubscriptions = () => {
 
   const openEdit = (sub) => {
     setForm({
-      name: sub.name,
+      name: sub.name || "",
       tier: sub.tier || "silver",
       targetAudience: sub.targetAudience || "All",
-      price: sub.price,
+      price: sub.price ?? 0,
       billingCycle: sub.billingCycle || "monthly",
+      validityDays: sub.validityDays || 30,
       features: Array.isArray(sub.features) ? sub.features.join(", ") : sub.features || "",
-      listingLimit: sub.listingLimit || 5,
-      featuredLimit: sub.featuredLimit || 0,
+      listingLimit: sub.listingLimit ?? 5,
+      featuredLimit: sub.featuredLimit ?? 0,
       badge: sub.badge || "",
       isActive: sub.isActive !== false,
     });
@@ -141,22 +147,26 @@ const ManageSubscriptions = () => {
   };
 
   const save = async () => {
-    if (!form.name || form.price === "") {
+    if (!form.name.trim() || form.price === "") {
       alert("Plan name and price are required");
       return;
     }
 
     const payload = {
       ...form,
-      price: Number(form.price),
-      listingLimit: Number(form.listingLimit) || 0,
-      featuredLimit: Number(form.featuredLimit) || 0,
+      name: form.name.trim(),
+      price: Number(form.price) || 0,
+      validityDays: Number(form.validityDays) > 0 ? Number(form.validityDays) : 30,
+      listingLimit: Number(form.listingLimit) >= 0 ? Number(form.listingLimit) : 0,
+      featuredLimit: Number(form.featuredLimit) >= 0 ? Number(form.featuredLimit) : 0,
+      badge: String(form.badge || "").trim(),
       features: form.features
         ? form.features.split(",").map((s) => s.trim()).filter(Boolean)
         : [],
     };
 
     try {
+      setSaving(true);
       if (modal.mode === "create") {
         await api.post("/admin/subscriptions/plans", payload);
       } else {
@@ -167,6 +177,26 @@ const ManageSubscriptions = () => {
       await fetchSubscriptions();
     } catch (err) {
       alert(err.response?.data?.message || "Failed to save plan to MongoDB Atlas");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deletePlan = async (sub) => {
+    const id = sub._id || sub.id;
+    if (!window.confirm(`Delete plan "${sub.name}"? It will be removed from User Dashboard and Admin Panel immediately.`)) {
+      return;
+    }
+    try {
+      await api.delete(`/admin/subscriptions/plans/${id}`);
+      await fetchSubscriptions();
+    } catch (err) {
+      try {
+        await api.post(`/admin/subscriptions/plans/${id}/delete`);
+        await fetchSubscriptions();
+      } catch (err2) {
+        alert(err2.response?.data?.message || "Failed to delete subscription plan");
+      }
     }
   };
 
@@ -219,6 +249,12 @@ const ManageSubscriptions = () => {
           <i className="fas fa-circle-notch fa-spin text-2xl text-blue-600 mb-2"></i>
           <p className="text-xs font-semibold">Loading real tiers from MongoDB...</p>
         </div>
+      ) : subscriptions.length === 0 ? (
+        <div className="bg-white rounded-3xl border border-dashed border-gray-300 p-12 text-center space-y-2">
+          <div className="text-3xl">📦</div>
+          <p className="text-sm font-bold text-gray-800">No subscription plans in MongoDB</p>
+          <p className="text-xs text-gray-500">Click "+ Add New Tier" above to create your first live subscription plan.</p>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {subscriptions.map((sub) => (
@@ -249,9 +285,15 @@ const ManageSubscriptions = () => {
                   <span className="text-xs text-gray-500 font-semibold">/{sub.billingCycle || "month"}</span>
                 </div>
 
-                <div className="py-3 border-b border-gray-100 text-xs font-bold text-gray-600 flex justify-between">
-                  <span>Listings allowed:</span>
-                  <span className="text-blue-600">{sub.listingLimit || 0} Slots</span>
+                <div className="py-3 border-b border-gray-100 text-xs font-bold text-gray-600 space-y-1">
+                  <div className="flex justify-between">
+                    <span>Listings allowed:</span>
+                    <span className="text-blue-600">{sub.listingLimit ?? 0} Slots</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Validity / Featured:</span>
+                    <span className="text-slate-800">{sub.validityDays || 30} Days • {sub.featuredLimit || 0} Featured</span>
+                  </div>
                 </div>
 
                 <div className="py-4 space-y-2">
@@ -270,11 +312,11 @@ const ManageSubscriptions = () => {
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-2">
+              <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-1.5 flex-wrap">
                 <button
                   type="button"
                   onClick={() => toggleActive(sub)}
-                  className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-colors ${
+                  className={`text-xs font-bold px-2.5 py-1.5 rounded-xl border transition-colors cursor-pointer ${
                     sub.isActive
                       ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
                       : "bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200"
@@ -282,13 +324,23 @@ const ManageSubscriptions = () => {
                 >
                   {sub.isActive ? "Active" : "Disabled"}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => openEdit(sub)}
-                  className="text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
-                >
-                  <i className="fas fa-edit mr-1"></i> Edit
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(sub)}
+                    className="text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+                  >
+                    <i className="fas fa-edit mr-1"></i> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deletePlan(sub)}
+                    className="text-xs font-bold px-2.5 py-1.5 rounded-xl bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition-colors cursor-pointer"
+                    title="Delete Plan"
+                  >
+                    <i className="fas fa-trash-alt"></i>
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -354,22 +406,63 @@ const ManageSubscriptions = () => {
                   <label className="block text-xs font-bold text-gray-700 mb-1">Billing Cycle</label>
                   <select
                     value={form.billingCycle}
-                    onChange={(e) => setForm({ ...form, billingCycle: e.target.value })}
+                    onChange={(e) => {
+                      const c = e.target.value;
+                      const defaultDays = c === "yearly" ? 365 : c === "half-yearly" ? 270 : c === "quarterly" ? 90 : 30;
+                      setForm({ ...form, billingCycle: c, validityDays: defaultDays });
+                    }}
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs outline-none focus:border-[#D62839] bg-white"
                   >
                     <option value="one-time">One-Time</option>
                     <option value="monthly">Monthly</option>
                     <option value="quarterly">Quarterly</option>
+                    <option value="half-yearly">Half-Yearly</option>
                     <option value="yearly">Yearly</option>
                   </select>
                 </div>
                 <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Validity (Days)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={form.validityDays}
+                    onChange={(e) => setForm({ ...form, validityDays: e.target.value })}
+                    placeholder="30"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs outline-none focus:border-[#D62839]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Listing Limit</label>
                   <input
                     type="number"
+                    min="0"
                     value={form.listingLimit}
                     onChange={(e) => setForm({ ...form, listingLimit: e.target.value })}
-                    placeholder="25"
+                    placeholder="5"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs outline-none focus:border-[#D62839]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Featured Slots</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.featuredLimit}
+                    onChange={(e) => setForm({ ...form, featuredLimit: e.target.value })}
+                    placeholder="1"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs outline-none focus:border-[#D62839]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Badge Tag</label>
+                  <input
+                    type="text"
+                    value={form.badge}
+                    onChange={(e) => setForm({ ...form, badge: e.target.value })}
+                    placeholder="POPULAR"
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs outline-none focus:border-[#D62839]"
                   />
                 </div>
@@ -396,10 +489,11 @@ const ManageSubscriptions = () => {
                 </button>
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={save}
-                  className="px-4 py-2 rounded-xl bg-[#D62839] text-white text-xs font-bold hover:bg-[#b81d2c]"
+                  className="px-4 py-2 rounded-xl bg-[#D62839] text-white text-xs font-bold hover:bg-[#b81d2c] disabled:opacity-50 cursor-pointer"
                 >
-                  Save in MongoDB Atlas
+                  {saving ? "Saving..." : "Save in MongoDB Atlas"}
                 </button>
               </div>
             </div>

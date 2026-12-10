@@ -5,8 +5,7 @@ import axios from 'axios';
 import { useAuth } from '../../hooks/useAuth';
 import {
   STANDARDIZED_PLANS,
-  OWNER_PLANS as STANDARDIZED_OWNER_PLANS,
-  AGENT_PLANS as STANDARDIZED_AGENT_PLANS,
+  normalizeDbPlan,
   isUserPlanActive,
 } from '../../utils/plans';
 
@@ -52,6 +51,7 @@ export default function MyListingsPage() {
 
   // Subscription state
   const [plans, setPlans] = useState([]);
+  const [plansLoaded, setPlansLoaded] = useState(false);
   const [subscribingPlanId, setSubscribingPlanId] = useState(null);
   const [subSuccessMsg, setSubSuccessMsg] = useState('');
 
@@ -114,12 +114,13 @@ export default function MyListingsPage() {
     }
   }, []);
 
-  // 3. Fetch Subscription Plans
+  // 3. Fetch Subscription Plans (live from MongoDB)
   const fetchPlans = useCallback(async () => {
     try {
       const res = await axios.get(`${API_BASE_URL}/subscriptions/plans`);
-      if (res.data?.success) {
-        setPlans(res.data.plans || []);
+      if (res.data?.success && Array.isArray(res.data.plans)) {
+        setPlans(res.data.plans);
+        setPlansLoaded(true);
       }
     } catch (err) {
       console.error('Failed to load plans:', err);
@@ -162,8 +163,10 @@ export default function MyListingsPage() {
       fetchFavorites();
     } else if (navTab === 'enquiries') {
       fetchMyEnquiries();
+    } else if (navTab === 'subscription') {
+      fetchPlans();
     }
-  }, [navTab, fetchFavorites, fetchMyEnquiries]);
+  }, [navTab, fetchFavorites, fetchMyEnquiries, fetchPlans]);
 
   // Remove property from favorites
   const handleRemoveFavorite = async (propId) => {
@@ -203,7 +206,8 @@ export default function MyListingsPage() {
 
     // 2. Redirect directly to WhatsApp for Admin payment & listing approval
     const adminPhone = '919509505892';
-    const planPrice = plan.price !== undefined ? (plan.price === 0 ? 'Free' : `₹${plan.price}`) : 'Free';
+    const numericPrice = plan.priceNum !== undefined ? plan.priceNum : Number(String(plan.price || '').replace(/[^\d.]/g, '')) || 0;
+    const planPrice = numericPrice === 0 ? 'Free' : `₹${numericPrice}`;
     const msg = encodeURIComponent(
       `Hello Property Adda Admin,\n\nI want to subscribe to this listing plan:\n• Plan: ${plan.name}\n• Price: ${planPrice}\n• Name: ${user?.name || 'Property Owner'}\n• Phone: ${user?.phone || 'N/A'}\n• Email: ${user?.email || 'N/A'}\n• Account Role: ${user?.userType || 'Owner'}\n\nPlease share payment details and approve my posted property listings.`
     );
@@ -635,9 +639,13 @@ export default function MyListingsPage() {
           </div>
         )}
 
-        {/* ── TAB 3: SUBSCRIPTION PLANS ── */}
+        {/* ── TAB 3: SUBSCRIPTION PLANS (LIVE FROM MONGODB) ── */}
         {navTab === 'subscription' && (() => {
-          const displayedPlans = STANDARDIZED_PLANS;
+          const displayedPlans = plansLoaded
+            ? plans
+                .map(normalizeDbPlan)
+                .filter((p) => p.targetAudience === 'All' || !p.targetAudience || p.targetAudience === userType)
+            : STANDARDIZED_PLANS;
 
           return (
             <div className="bg-white rounded-3xl border border-[#e2e8f0] p-6 sm:p-8 shadow-sm space-y-6">
@@ -680,10 +688,15 @@ export default function MyListingsPage() {
                 </div>
               )}
 
-              {/* Standardized Plans Grid (Consistent Across Admin & User Dashboard) */}
+              {/* Live Plans Grid (Synced with Admin Panel / MongoDB) */}
+              {displayedPlans.length === 0 ? (
+                <div className="p-8 text-center rounded-2xl border border-dashed border-slate-200 text-xs text-slate-500">
+                  No subscription plans are currently active.
+                </div>
+              ) : (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 {displayedPlans.map((plan) => {
-                  const isPlanActive = isUserPlanActive(user?.activePlan, plan);
+                  const isPlanActive = isUserPlanActive(user?.activePlan, plan, displayedPlans);
 
                   return (
                     <div
@@ -727,6 +740,16 @@ export default function MyListingsPage() {
                         <div className="mt-2 text-xs font-semibold text-slate-600">
                           Validity: <strong>{plan.days} Days</strong> • Max {plan.limit} Listings
                         </div>
+                        {Array.isArray(plan.features) && plan.features.length > 0 && (
+                          <ul className="mt-3 pt-3 border-t border-slate-200/70 space-y-1.5 text-[11px] text-slate-600">
+                            {plan.features.map((feat, idx) => (
+                              <li key={idx} className="flex items-start gap-1.5">
+                                <span className="text-emerald-600 font-bold">✓</span>
+                                <span>{feat}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
 
                       <div className="mt-6">
@@ -754,6 +777,7 @@ export default function MyListingsPage() {
                   );
                 })}
               </div>
+              )}
             </div>
           );
         })()}

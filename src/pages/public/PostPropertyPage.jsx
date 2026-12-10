@@ -7,7 +7,7 @@ import ClientAuthModal from '../../components/common/ClientAuthModal';
 import {
   STANDARDIZED_PLANS,
   OWNER_PLANS,
-  AGENT_PLANS,
+  normalizeDbPlan,
   isUserPlanActive,
   getActivePlanPreset,
 } from '../../utils/plans';
@@ -176,15 +176,9 @@ export default function PostPropertyPage() {
   // Auto-generated Property ID (display preview)
   const [autoPropertyId, setAutoPropertyId] = useState(() => 'PA-' + Math.floor(100000 + Math.random() * 900000));
 
-  // Plan Selection States (User Requirement: Consistent plans with user's active plan)
+  // Plan Selection States (Live DB-backed plan sync)
   const [selectedPlan, setSelectedPlan] = useState(() => getActivePlanPreset(user?.activePlan));
   const [updatingPlan, setUpdatingPlan] = useState(false);
-
-  useEffect(() => {
-    if (user?.activePlan) {
-      setSelectedPlan(getActivePlanPreset(user.activePlan));
-    }
-  }, [user?.activePlan]);
 
   // Update Plan after property post on success view
   const handleSelectSuccessPlan = async (plan, code, propId) => {
@@ -432,6 +426,21 @@ export default function PostPropertyPage() {
   const [successData, setSuccessData] = useState(null);
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
   const [dbSubscriptionPlans, setDbSubscriptionPlans] = useState([]);
+
+  const liveSubscriptionPlans = useMemo(() => {
+    if (!Array.isArray(dbSubscriptionPlans) || dbSubscriptionPlans.length === 0) {
+      return STANDARDIZED_PLANS;
+    }
+    const roleType = user?.userType || 'Owner';
+    return dbSubscriptionPlans
+      .map(normalizeDbPlan)
+      .filter((p) => p.targetAudience === 'All' || !p.targetAudience || p.targetAudience === roleType);
+  }, [dbSubscriptionPlans, user?.userType]);
+
+  // Keep selectedPlan synced to live DB plans & user activePlan
+  useEffect(() => {
+    setSelectedPlan(getActivePlanPreset(user?.activePlan, liveSubscriptionPlans));
+  }, [user?.activePlan, liveSubscriptionPlans]);
 
   // Fetch property details for Edit Mode
   useEffect(() => {
@@ -2231,10 +2240,10 @@ export default function PostPropertyPage() {
               </button>
             </div>
 
-            {/* Plans Grid */}
+            {/* Plans Grid (Live from MongoDB) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 my-6">
-              {STANDARDIZED_PLANS.map((plan) => {
-                const isActive = isUserPlanActive(user?.activePlan, plan);
+              {liveSubscriptionPlans.map((plan) => {
+                const isActive = isUserPlanActive(user?.activePlan, plan, liveSubscriptionPlans);
 
                 return (
                   <div

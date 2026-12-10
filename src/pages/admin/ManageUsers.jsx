@@ -1,6 +1,7 @@
 // ManageUsers.jsx
 import React, { useEffect, useState, useCallback } from "react";
 import axios from "axios";
+import { STANDARDIZED_PLANS, normalizeDbPlan } from "../../utils/plans";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://propertydeal-backend-w3yk.onrender.com/api";
 
@@ -11,44 +12,21 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-const PLAN_PRESETS = [
-  {
-    id: "free-starter",
-    name: "Free Starter (30 Days)",
-    price: 0,
-    priceLabel: "₹0",
-    limit: 2,
-    days: 30,
-    featured: 0,
-    tag: "FREE",
-    desc: "2 Listings Quota • 1 Month Validity (Active by default)",
-  },
-  {
-    id: "gold-499",
-    name: "Gold Plan (90 Days)",
-    price: 499,
-    priceLabel: "₹499",
-    limit: 10,
-    days: 90,
-    featured: 2,
-    tag: "POPULAR",
-    desc: "10 Listings Quota • 3 Months Validity",
-  },
-  {
-    id: "pro-999",
-    name: "Pro Plan (270 Days)",
-    price: 999,
-    priceLabel: "₹999",
-    limit: 30,
-    days: 270,
-    featured: 5,
-    tag: "BEST VALUE",
-    desc: "30 Listings Quota • 9 Months Validity",
-  },
-];
+const FALLBACK_PLAN_PRESETS = STANDARDIZED_PLANS.map((p) => ({
+  id: p.id,
+  name: p.name,
+  price: p.priceNum,
+  priceLabel: p.price,
+  limit: p.limit,
+  days: p.days,
+  featured: p.featured,
+  tag: p.tag,
+  desc: p.desc,
+}));
 
 const ManageUsers = () => {
   const [users, setUsers] = useState([]);
+  const [planPresets, setPlanPresets] = useState(FALLBACK_PLAN_PRESETS);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [userTypeFilter, setUserTypeFilter] = useState("");
@@ -90,16 +68,40 @@ const ManageUsers = () => {
   const [activatingPlan, setActivatingPlan] = useState(false);
   const [planSuccessMsg, setPlanSuccessMsg] = useState("");
 
+  useEffect(() => {
+    api.get("/admin/subscriptions/plans")
+      .then((res) => {
+        const rawList = Array.isArray(res.data) ? res.data : (res.data?.plans || []);
+        if (rawList.length > 0) {
+          setPlanPresets(
+            rawList.map((raw) => {
+              const norm = normalizeDbPlan(raw);
+              return {
+                id: norm.id,
+                name: norm.name,
+                price: norm.priceNum,
+                priceLabel: norm.price,
+                limit: norm.limit,
+                days: norm.days,
+                featured: norm.featured,
+                tag: norm.tag,
+                desc: norm.desc,
+              };
+            })
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const openPlanModal = (user) => {
     setPlanModalUser(user);
     const curPlan = (user.activePlan || "").toLowerCase();
     const matchedPreset =
-      PLAN_PRESETS.find((p) => p.name.toLowerCase() === curPlan) ||
-      (curPlan.includes("999") || curPlan.includes("pro plan") || curPlan.includes("270")
-        ? PLAN_PRESETS[2]
-        : curPlan.includes("499") || curPlan.includes("gold")
-        ? PLAN_PRESETS[1]
-        : PLAN_PRESETS[0]);
+      planPresets.find((p) => p.name.toLowerCase() === curPlan) ||
+      planPresets.find((p) => (curPlan.includes("pro plan") && p.days === 270) || (curPlan.includes("gold") && p.price === 499)) ||
+      planPresets[0] ||
+      FALLBACK_PLAN_PRESETS[0];
 
     setSelectedPlanPreset(matchedPreset.id);
     setCustomPlanForm({
@@ -315,13 +317,9 @@ const ManageUsers = () => {
       isVerifiedAgent: !!user.isVerifiedAgent,
       agentRequestStatus: user.agentRequestStatus || "none",
       listingLimit: user.listingLimit !== undefined ? user.listingLimit : 2,
-      activePlan: PLAN_PRESETS.some((p) => p.name === user.activePlan)
+      activePlan: planPresets.some((p) => p.name === user.activePlan)
         ? user.activePlan
-        : (user.activePlan || "").toLowerCase().includes("999") || (user.activePlan || "").toLowerCase().includes("270")
-        ? "Pro Plan (270 Days)"
-        : (user.activePlan || "").toLowerCase().includes("499") || (user.activePlan || "").toLowerCase().includes("gold")
-        ? "Gold Plan (90 Days)"
-        : "Free Starter (30 Days)",
+        : user.activePlan || (planPresets[0]?.name || "Free Starter (30 Days)"),
     });
     setSaveSuccess(false);
   };
@@ -878,7 +876,7 @@ const ManageUsers = () => {
                     value={editForm.activePlan}
                     onChange={(e) => {
                       const sel = e.target.value;
-                      const matched = PLAN_PRESETS.find((p) => p.name === sel);
+                      const matched = planPresets.find((p) => p.name === sel);
                       setEditForm({
                         ...editForm,
                         activePlan: sel,
@@ -887,11 +885,14 @@ const ManageUsers = () => {
                     }}
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold outline-none focus:border-blue-600 bg-white"
                   >
-                    {PLAN_PRESETS.map((preset) => (
+                    {planPresets.map((preset) => (
                       <option key={preset.id} value={preset.name}>
                         {preset.name} - {preset.limit} Listings ({preset.priceLabel})
                       </option>
                     ))}
+                    {editForm.activePlan && !planPresets.some((p) => p.name === editForm.activePlan) && (
+                      <option value={editForm.activePlan}>{editForm.activePlan}</option>
+                    )}
                   </select>
                 </div>
 
@@ -1003,7 +1004,7 @@ const ManageUsers = () => {
                   Select Subscription Package:
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {PLAN_PRESETS.map((preset) => {
+                  {planPresets.map((preset) => {
                     const isSelected = selectedPlanPreset === preset.id;
                     return (
                       <div
