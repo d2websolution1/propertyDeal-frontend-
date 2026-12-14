@@ -295,13 +295,13 @@ export default function PropertyDetailPage() {
               {/* RATE PER SQUARE FOOT DISPLAY (USER REQUIREMENT: Sale only) */}
               {calculatedRatePerSqft && property.listingType !== 'rent' && (
                 <div className="mt-1.5 inline-flex items-center gap-1 bg-white border border-[#D62839]/30 text-[#D62839] px-2.5 py-1 rounded-lg text-xs font-bold">
-                  <span>₹{calculatedRatePerSqft.toLocaleString('en-IN')} / sq.ft</span>
+                  <span>₹{calculatedRatePerSqft.toLocaleString('en-IN')} / {property.sizeUnit || 'sq.ft'}</span>
                 </div>
               )}
 
               {sizeVal > 0 && property.listingType !== 'rent' && (
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Calculated on {sizeVal.toLocaleString('en-IN')} sq.ft area
+                  Calculated on {sizeVal.toLocaleString('en-IN')} {property.sizeUnit || 'sq.ft'} area
                 </p>
               )}
             </div>

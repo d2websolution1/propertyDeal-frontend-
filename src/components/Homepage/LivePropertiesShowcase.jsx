@@ -1374,9 +1374,9 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
 
                           {/* Property Specs */}
                           <div className="flex items-center gap-2 text-[11px] text-[#64748B] py-2 border-t border-slate-100 flex-wrap">
-                            {prop.areaSqft && (
+                            {(prop.size || prop.areaSqft) && (
                               <span>
-                                <strong className="text-[#142D4E]">{prop.areaSqft}</strong> sq.ft
+                                <strong className="text-[#142D4E]">{prop.size || prop.areaSqft}</strong> {prop.sizeUnit || 'sq.ft'}
                               </span>
                             )}
                             <span>•</span>

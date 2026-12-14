@@ -482,7 +482,7 @@ const ManageProperties = () => {
                           </span>
                           {property.listingType !== 'rent' && (property.pricePerSqft || (property.price && (property.areaSqft || property.size))) && (
                             <span className="text-[10.5px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-                              ₹{(property.pricePerSqft || Math.round(Number(property.price) / Number(property.areaSqft || property.size))).toLocaleString('en-IN')}/sq.ft
+                              ₹{(property.pricePerSqft || Math.round(Number(property.price) / Number(property.areaSqft || property.size))).toLocaleString('en-IN')}/{property.sizeUnit || 'sq.ft'}
                             </span>
                           )}
                         </div>
@@ -519,7 +519,7 @@ const ManageProperties = () => {
                     {/* Property Specs Pill */}
                     <div className="flex items-center gap-2 text-[11px] font-semibold text-gray-600 bg-gray-50 p-2 rounded-xl border border-gray-100 flex-wrap">
                       {property.bhk && <span>{property.bhk}</span>}
-                      {property.areaSqft && <span>• {property.areaSqft} sq.ft</span>}
+                      {(property.size || property.areaSqft) && <span>• {property.size || property.areaSqft} {property.sizeUnit || 'sq.ft'}</span>}
                       {property.furnishing && <span>• {property.furnishing}</span>}
                       {property.projectName && <span>• {property.projectName}</span>}
                     </div>
