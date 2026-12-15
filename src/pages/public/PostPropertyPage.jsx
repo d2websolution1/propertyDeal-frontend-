@@ -499,11 +499,13 @@ export default function PostPropertyPage() {
           if (p.contactEmail) setContactEmail(p.contactEmail);
           if (p.reraNumber) setReraNumber(p.reraNumber);
           if (Array.isArray(p.images) && p.images.length > 0) {
+            const featuredIndex = p.featuredImage ? p.images.indexOf(p.featuredImage) : 0;
+            const resolvedFeatIdx = featuredIndex >= 0 ? featuredIndex : 0;
             setPhotos(
               p.images.map((img, idx) => ({
                 url: img,
                 category: 'Exterior view',
-                isFeatured: img === p.featuredImage || idx === 0,
+                isFeatured: idx === resolvedFeatIdx,
               }))
             );
           }
@@ -707,7 +709,11 @@ export default function PostPropertyPage() {
       const token = localStorage.getItem('token');
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-      const featuredPhoto = photos.find((p) => p.isFeatured)?.url || photos[0]?.url || '';
+      const featuredObj = photos.find((p) => p.isFeatured) || photos[0] || null;
+      const orderedPhotos = featuredObj
+        ? [featuredObj, ...photos.filter((p) => p !== featuredObj)]
+        : photos;
+      const featuredPhoto = featuredObj?.url || '';
 
       const payload = {
         title: title.trim(),
@@ -743,7 +749,7 @@ export default function PostPropertyPage() {
         kitchen,
         balcony,
         parking,
-        images: photos.map((p) => p.url),
+        images: orderedPhotos.map((p) => p.url),
         featuredImage: featuredPhoto,
         state,
         city: city.trim(),
@@ -2089,10 +2095,10 @@ export default function PostPropertyPage() {
                   >
                     <img src={photo.url} alt={`Upload ${idx + 1}`} className="w-full h-full object-cover" />
 
-                    {/* Featured Star Badge */}
+                    {/* Featured Star Badge or Set Main Button (always visible for mobile & desktop) */}
                     {photo.isFeatured ? (
                       <span className="absolute top-1.5 left-1.5 bg-[#2563eb] text-white text-[10px] font-black px-2 py-0.5 rounded shadow-sm flex items-center gap-1">
-                        ⭐ Featured Image
+                        ⭐ Main Image
                       </span>
                     ) : (
                       <button
@@ -2101,9 +2107,9 @@ export default function PostPropertyPage() {
                           e.stopPropagation();
                           setAsFeaturedPhoto(idx);
                         }}
-                        className="absolute inset-x-2 bottom-2 bg-white/90 hover:bg-white text-[#2563eb] text-[10px] font-bold py-1 rounded shadow-xs opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer text-center"
+                        className="absolute top-1.5 left-1.5 bg-white/95 hover:bg-[#2563eb] hover:text-white text-[#2563eb] border border-[#2563eb]/30 text-[10px] font-bold px-2 py-0.5 rounded shadow-sm transition-colors cursor-pointer"
                       >
-                        Set as Featured ⭐
+                        ☆ Set Main
                       </button>
                     )}
 

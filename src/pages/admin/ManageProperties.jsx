@@ -419,6 +419,7 @@ const ManageProperties = () => {
                   <div className="h-48 bg-gray-100 relative overflow-hidden">
                     <img
                       src={
+                        property.featuredImage ||
                         property.images?.[0] ||
                         "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=800&q=80"
                       }

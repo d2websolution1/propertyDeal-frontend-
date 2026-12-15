@@ -548,9 +548,10 @@ export default function MyListingsPage() {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-6">
                   {filteredListings.map((prop) => {
-                    const imgUrl = Array.isArray(prop.images) && prop.images[0]
-                      ? prop.images[0]
-                      : 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80';
+                    const imgUrl = prop.featuredImage ||
+                      (Array.isArray(prop.images) && prop.images[0]
+                        ? prop.images[0]
+                        : 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80');
 
                     return (
                       <div

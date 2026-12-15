@@ -69,6 +69,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
 
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const queryQ = searchParams.get('q') || '';
+  const queryPropertyCategory = searchParams.get('propertyCategory') || '';
   const queryPropertyType = searchParams.get('propertyType') || '';
   const queryListingType = searchParams.get('listingType') || '';
   const queryPurpose = searchParams.get('purpose') || '';
@@ -419,6 +420,10 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
         }
       }
 
+      if (queryPropertyCategory && queryPropertyCategory !== 'all' && purpose !== 'commercial') {
+        url += `&propertyCategory=${encodeURIComponent(queryPropertyCategory)}`;
+      }
+
       // City Dropdown
       if (city && city !== 'all') {
         url += `&city=${encodeURIComponent(city)}`;
@@ -476,7 +481,7 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
 
   useEffect(() => {
     fetchProperties();
-  }, [purpose, city, area, subAreas, townships, propertyType, bhk, furnishing, priceRange]);
+  }, [purpose, city, area, subAreas, townships, propertyType, bhk, furnishing, priceRange, queryQ, queryPropertyCategory]);
 
   const handleResetFilters = () => {
     setPurpose('all');
@@ -1286,9 +1291,10 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
               >
                 {displayedProperties.map((prop) => {
                   const imageSrc =
-                    Array.isArray(prop.images) && prop.images[0]
+                    prop.featuredImage ||
+                    (Array.isArray(prop.images) && prop.images[0]
                       ? prop.images[0]
-                      : 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80';
+                      : 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80');
 
                   const priceRate =
                     prop.pricePerSqft ||

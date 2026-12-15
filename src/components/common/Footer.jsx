@@ -1,19 +1,52 @@
 // frontend/src/components/common/Footer.jsx
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import axios from 'axios';
 import { PropertyDealLogo } from './Header';
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://propertydeal-backend-w3yk.onrender.com/api';
+
+const DEFAULT_POPULAR_SEARCHES = [
+  { id: 'fps_1', title: 'Flats in Mumbai', link: '/?q=Mumbai' },
+  { id: 'fps_2', title: 'Flats in Delhi NCR', link: '/?q=Delhi' },
+  { id: 'fps_3', title: 'Properties in Noida', link: '/?q=Noida' },
+  { id: 'fps_4', title: 'Flats in Greater Noida West', link: '/?q=Greater+Noida' },
+  { id: 'fps_5', title: 'Properties in Gurgaon', link: '/?q=Gurgaon' },
+  { id: 'fps_6', title: 'Apartments in Bengaluru', link: '/?q=Bengaluru' },
+  { id: 'fps_7', title: 'Homes in Pune', link: '/?q=Pune' },
+  { id: 'fps_8', title: 'Plots on Yamuna Expressway', link: '/plots' },
+];
+
 const Footer = () => {
-  const topCities = [
-    'Flats in Mumbai',
-    'Flats in Delhi NCR',
-    'Properties in Noida',
-    'Flats in Greater Noida West',
-    'Properties in Gurgaon',
-    'Apartments in Bengaluru',
-    'Homes in Pune',
-    'Plots on Yamuna Expressway',
-  ];
+  const [popularSearches, setPopularSearches] = useState(DEFAULT_POPULAR_SEARCHES);
+  const [hidePopularSearches, setHidePopularSearches] = useState(false);
+
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    axios
+      .get(`${API_BASE_URL}/home-sections/footer_popular_searches`)
+      .then((res) => {
+        if (res.data?.isActive === false) {
+          setHidePopularSearches(true);
+          return;
+        }
+        const items = Array.isArray(res.data?.items)
+          ? res.data.items
+          : [];
+        if (res.data) {
+          setPopularSearches(items);
+        }
+      })
+      .catch((err) => {
+        if (err?.response?.status === 404) {
+          // Section may have been disabled or deleted by admin
+          setHidePopularSearches(false);
+        }
+      });
+  }, []);
 
   return (
     <footer className="bg-[#142D4E] text-slate-300 pt-14 pb-8 border-t border-[#1e3a61] relative">
@@ -39,12 +72,12 @@ const Footer = () => {
               Explore Properties
             </h4>
             <ul className="space-y-2.5 text-xs">
-              <li><Link to="/" className="hover:text-white transition-colors">Residential Properties for Sale</Link></li>
-              <li><Link to="/rent" className="hover:text-white transition-colors">Flats & Houses for Rent</Link></li>
-              <li><Link to="/commercial" className="hover:text-white transition-colors">Commercial Shops & Offices</Link></li>
-              <li><Link to="/plots" className="hover:text-white transition-colors">Residential Plots & Land</Link></li>
-              <li><Link to="/pg-co-living" className="hover:text-white transition-colors">PG & Co-Living Spaces</Link></li>
-              <li><Link to="/post-property" className="text-[#D62839] hover:text-[#ff4d5e] font-extrabold inline-block pt-1">Post Property for FREE →</Link></li>
+              <li><Link to="/?purpose=sale&propertyCategory=Residential" onClick={scrollToTop} className="hover:text-white transition-colors">Residential Properties for Sale</Link></li>
+              <li><Link to="/rent" onClick={scrollToTop} className="hover:text-white transition-colors">Flats & Houses for Rent</Link></li>
+              <li><Link to="/commercial" onClick={scrollToTop} className="hover:text-white transition-colors">Commercial Shops & Offices</Link></li>
+              <li><Link to="/plots" onClick={scrollToTop} className="hover:text-white transition-colors">Residential Plots & Land</Link></li>
+              <li><Link to="/pg-co-living" onClick={scrollToTop} className="hover:text-white transition-colors">PG & Co-Living Spaces</Link></li>
+              <li><Link to="/post-property" onClick={scrollToTop} className="text-[#D62839] hover:text-[#ff4d5e] font-extrabold inline-block pt-1">Post Property for FREE →</Link></li>
             </ul>
           </div>
 
@@ -57,6 +90,7 @@ const Footer = () => {
               {/* 1. Latest News & Blogs */}
               <Link
                 to="/blogs"
+                onClick={scrollToTop}
                 className="block p-2.5 rounded-xl bg-[#1b3a63]/80 hover:bg-[#22477a] border border-[#264977] transition-all group"
               >
                 <div className="flex items-center justify-between">
@@ -76,6 +110,7 @@ const Footer = () => {
               {/* 2. About Us */}
               <Link
                 to="/about-us"
+                onClick={scrollToTop}
                 className="block p-2.5 rounded-xl bg-[#1b3a63]/80 hover:bg-[#22477a] border border-[#264977] transition-all group"
               >
                 <div className="flex items-center justify-between">
@@ -95,6 +130,7 @@ const Footer = () => {
               {/* 3. Contact Support */}
               <Link
                 to="/contact-us"
+                onClick={scrollToTop}
                 className="block p-2.5 rounded-xl bg-[#1b3a63]/80 hover:bg-[#22477a] border border-[#264977] transition-all group"
               >
                 <div className="flex items-center justify-between">
@@ -143,18 +179,40 @@ const Footer = () => {
           </div>
         </div>
 
-        {/* Popular Searches Bar */}
-        <div className="py-3.5 border-b border-[#1e3a61]/80 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-slate-300">
-          <span className="text-white font-bold uppercase tracking-wider text-[10px]">Popular Searches:</span>
-          {topCities.map((city, idx) => (
-            <React.Fragment key={idx}>
-              <Link to={`/?q=${encodeURIComponent(city)}`} className="hover:text-white hover:underline transition-colors">
-                {city}
-              </Link>
-              {idx < topCities.length - 1 && <span className="text-slate-600">|</span>}
-            </React.Fragment>
-          ))}
-        </div>
+        {/* Popular Searches Bar (Live Admin-managed Keywords + Links) */}
+        {!hidePopularSearches && popularSearches.length > 0 && (
+          <div className="py-3.5 border-b border-[#1e3a61]/80 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-slate-300">
+            <span className="text-white font-bold uppercase tracking-wider text-[10px]">Popular Searches:</span>
+            {popularSearches.map((item, idx) => {
+              const label = typeof item === 'string' ? item : item.title;
+              const targetUrl = (typeof item === 'object' && item.link) ? item.link : `/?q=${encodeURIComponent(label)}`;
+              const isExternal = /^https?:\/\//i.test(targetUrl);
+              return (
+                <React.Fragment key={item.id || idx}>
+                  {isExternal ? (
+                    <a
+                      href={targetUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-white hover:underline transition-colors"
+                    >
+                      {label}
+                    </a>
+                  ) : (
+                    <Link
+                      to={targetUrl}
+                      onClick={scrollToTop}
+                      className="hover:text-white hover:underline transition-colors"
+                    >
+                      {label}
+                    </Link>
+                  )}
+                  {idx < popularSearches.length - 1 && <span className="text-slate-600">|</span>}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        )}
 
         {/* Bottom Bar */}
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">

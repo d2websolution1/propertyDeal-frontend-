@@ -45,8 +45,36 @@ const PAGE_TABS = [
   { key: "commercial", label: "🏢 Commercial" },
   { key: "plots", label: "🧭 Plots" },
   { key: "pg", label: "🏠 PG / Co-Living" },
+  { key: "footer", label: "🦶 Footer Links" },
   { key: "all", label: "🌐 All Sections" },
 ];
+
+// Compress uploaded card photo into compact Base64 image
+const compressCardImage = (file, maxWidth = 900, maxHeight = 700, quality = 0.82) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = (err) => reject(err);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onerror = (err) => reject(err);
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxWidth || height > maxHeight) {
+          const ratio = Math.min(maxWidth / width, maxHeight / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
 
 const ManageHomeContent = () => {
   const [sections, setSections] = useState([]);
@@ -68,6 +96,26 @@ const ManageHomeContent = () => {
   // Item create/edit modal
   const [itemModal, setItemModal] = useState(null); // { sectionId, mode, itemId, sectionTitle }
   const [itemForm, setItemForm] = useState(EMPTY_ITEM_FORM);
+  const [uploadingCardImg, setUploadingCardImg] = useState(false);
+
+  const handleCardImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.match(/^image\//i)) {
+      alert("Please select a valid image file (JPG, PNG, WebP).");
+      return;
+    }
+    try {
+      setUploadingCardImg(true);
+      const compressed = await compressCardImage(file);
+      setItemForm((f) => ({ ...f, image: compressed }));
+    } catch (err) {
+      alert("Failed to process image file. Please try another photo.");
+    } finally {
+      setUploadingCardImg(false);
+      e.target.value = "";
+    }
+  };
 
   const fetchSections = useCallback(async () => {
     setLoading(true);
@@ -606,6 +654,7 @@ const ManageHomeContent = () => {
                     <option value="commercial">Commercial</option>
                     <option value="plots">Plots</option>
                     <option value="pg">PG / Co-Living</option>
+                    <option value="footer">Footer Links</option>
                   </select>
                 </div>
 
@@ -736,11 +785,35 @@ const ManageHomeContent = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Image URL</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-gray-700">
+                    Card Image (Upload Photo or Paste URL)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <label className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold cursor-pointer transition-colors">
+                      <span>{uploadingCardImg ? "Uploading..." : "📷 Upload Photo"}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleCardImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    {itemForm.image && (
+                      <button
+                        type="button"
+                        onClick={() => setItemForm((f) => ({ ...f, image: "" }))}
+                        className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <input
                   value={itemForm.image}
                   onChange={(e) => setItemForm((f) => ({ ...f, image: e.target.value }))}
-                  placeholder="https://images.unsplash.com/photo-..."
+                  placeholder="https://... or upload manually using button above"
                   className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs sm:text-sm outline-none focus:border-[#D62839]"
                 />
                 {itemForm.image && (
@@ -749,7 +822,6 @@ const ManageHomeContent = () => {
                       src={itemForm.image}
                       alt="Preview"
                       className="w-full h-full object-cover"
-                      onError={(e) => (e.target.style.display = "none")}
                     />
                   </div>
                 )}
