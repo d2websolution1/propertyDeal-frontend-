@@ -386,9 +386,11 @@ const PropertiesSection = ({ category = 'buy', city = 'Mumbai' }) => {
   const [purpose, setPurpose] = useState(
     resolvedCategory === 'rent' ? 'rent' : resolvedCategory === 'commercial' ? 'all' : resolvedCategory === 'plots' ? 'sale' : 'sale'
   );
-  const [propertyCategory, setPropertyCategory] = useState(
+  const [propertyCategory] = useState(
     resolvedCategory === 'commercial' ? 'Commercial' : 'all'
   );
+  const [bhk, setBhk] = useState('all');
+  const [bhkOptions, setBhkOptions] = useState(['1 BHK', '2 BHK', '3 BHK', '4 BHK', '4+ BHK']);
   const [propertyType, setPropertyType] = useState(
     resolvedCategory === 'plots' ? 'Plot' : ''
   );
@@ -414,6 +416,19 @@ const PropertiesSection = ({ category = 'buy', city = 'Mumbai' }) => {
               a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
             )
           );
+        }
+      })
+      .catch(() => {});
+
+    axios
+      .get(`${API_BASE_URL}/filters`)
+      .then((res) => {
+        if (Array.isArray(res.data?.config?.bhkOptions) && res.data.config.bhkOptions.length > 0) {
+          const opts = [...res.data.config.bhkOptions];
+          if (res.data.config.sortAlphabetically !== false) {
+            opts.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+          }
+          setBhkOptions(opts);
         }
       })
       .catch(() => {});
@@ -454,14 +469,14 @@ const PropertiesSection = ({ category = 'buy', city = 'Mumbai' }) => {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const purp = params.get('purpose') || params.get('listingType');
-    const cat = params.get('propertyCategory');
+    const qBhk = params.get('bhk');
     const pType = params.get('propertyType');
     const ct = params.get('city');
     const minP = params.get('minPrice');
     const maxP = params.get('maxPrice');
 
     if (purp) setPurpose(purp);
-    if (cat) setPropertyCategory(cat);
+    if (qBhk) setBhk(qBhk);
     if (pType) setPropertyType(pType);
     if (ct) setSearchCity(ct);
     if (minP || maxP) {
@@ -491,6 +506,7 @@ const PropertiesSection = ({ category = 'buy', city = 'Mumbai' }) => {
     const params = new URLSearchParams();
     if (purpose && purpose !== 'all') params.set('purpose', purpose);
     if (propertyCategory && propertyCategory !== 'all') params.set('propertyCategory', propertyCategory);
+    if (bhk && bhk !== 'all') params.set('bhk', bhk);
     if (propertyType && propertyType !== 'all') params.set('propertyType', propertyType);
     if (searchCity && searchCity !== 'all') params.set('city', searchCity);
     if (budget && budget !== 'all') {
@@ -694,19 +710,20 @@ const PropertiesSection = ({ category = 'buy', city = 'Mumbai' }) => {
               </select>
             </div>
 
-            {/* 2. Category Dropdown */}
+            {/* 2. BHK / Bedrooms Dropdown (Synced with Admin Filters) */}
             <div className="w-full">
               <label className="block text-[10.5px] font-extrabold text-[#64748B] uppercase tracking-wider mb-1">
-                Category
+                BHK / Bedrooms
               </label>
               <select
-                value={propertyCategory}
-                onChange={(e) => setPropertyCategory(e.target.value)}
+                value={bhk}
+                onChange={(e) => setBhk(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl border border-[#cbd5e1] bg-[#F3F5F8] text-xs font-bold text-[#142D4E] outline-none focus:border-[#D62839] focus:bg-white transition-colors cursor-pointer"
               >
-                <option value="all">All Categories</option>
-                <option value="Commercial">Commercial</option>
-                <option value="Residential">Residential</option>
+                <option value="all">All BHK</option>
+                {bhkOptions.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
               </select>
             </div>
 

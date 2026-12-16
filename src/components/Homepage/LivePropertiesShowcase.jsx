@@ -144,6 +144,9 @@ const LivePropertiesShowcase = ({ initialFilter = 'all', title = 'Popular Proper
     const qpt = searchParams.get('propertyType');
     if (qpt) setPropertyType(qpt);
 
+    const qbhk = searchParams.get('bhk');
+    if (qbhk) setBhk(qbhk);
+
     const minP = searchParams.get('minPrice');
     const maxP = searchParams.get('maxPrice');
     if (minP || maxP) {
